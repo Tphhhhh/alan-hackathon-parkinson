@@ -191,6 +191,9 @@ export function marquerNotifie(id: string) {
   modifier((e) => ({ ...e, notifies: [...e.notifies.slice(-200), id] }))
 }
 
+/** L'espace patient montre toujours cette patiente (démo) : pas d'écran de choix. */
+export const PATIENTE_DEMO = 'jeanne-martin'
+
 export function connecterPatient(id: string | null) {
   modifier((e) => ({ ...e, patientConnecte: id }))
 }

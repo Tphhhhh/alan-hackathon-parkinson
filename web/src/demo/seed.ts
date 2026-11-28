@@ -81,14 +81,20 @@ function generer(c: Config, maintenant: Date) {
 
 export function creerEtatDemo(maintenant: Date): EtatApp {
   const aujourdhui = debutJour(maintenant)
-  const rdvJean = ajouterJours(aujourdhui, 4)
-  rdvJean.setHours(10, 30, 0, 0)
+  const rdvJeanne = ajouterJours(aujourdhui, 4)
+  rdvJeanne.setHours(10, 30, 0, 0)
 
-  const jean: Patient = {
-    id: 'jean-martin', code: 'JM4K2P', prenom: 'Jean', nom: 'Martin', anneeNaissance: 1959, anneeDiagnostic: 2019,
+  // Profil inventé pour la démo (aucune personne réelle).
+  const jeanne: Patient = {
+    id: 'jeanne-martin', code: 'JM4K2P', prenom: 'Jeanne', nom: 'Martin', anneeNaissance: 1959, anneeDiagnostic: 2019,
     traitement: [{ nom: 'Modopar (lévodopa/bensérazide)', dose: '125 mg × 4 par jour' }, { nom: 'Azilect (rasagiline)', dose: '1 mg le matin' }],
-    horaires: ['08:00', '12:00', '16:00', '20:00'], prochainRdv: rdvJean.toISOString(), joursEntretien: [1, 3, 5],
+    horaires: ['08:00', '12:00', '16:00', '20:00'], prochainRdv: rdvJeanne.toISOString(), joursEntretien: [1, 3, 5],
     changementsTraitement: [], creeLe: ajouterJours(aujourdhui, -36).toISOString(),
+    profil: {
+      telephone: '06 12 34 56 78', email: 'jeanne.martin@exemple.fr', adresse: '12 rue des Lilas, 69003 Lyon',
+      neurologue: 'Dr Claire Moreau', medecinTraitant: 'Dr Antoine Leroy', pharmacie: 'Pharmacie du Parc, Lyon 3e',
+      aidant: { nom: 'Michel Martin', lien: 'Époux', telephone: '06 98 76 54 32' },
+    },
   }
   const marie: Patient = {
     id: 'marie-dubois', code: 'MD7Q3X', prenom: 'Marie', nom: 'Dubois', anneeNaissance: 1954, anneeDiagnostic: 2021,
@@ -103,9 +109,9 @@ export function creerEtatDemo(maintenant: Date): EtatApp {
     joursEntretien: [1, 4], changementsTraitement: [], creeLe: ajouterJours(aujourdhui, -29).toISOString(),
   }
 
-  // Jean : l'effet de chaque prise raccourcit et le réveil se dégrade. Phase intensive avant son rendez-vous.
-  const dJean = generer({
-    patient: jean, joursHistorique: 35, graine: 11,
+  // Jeanne : l'effet de chaque prise raccourcit et le réveil se dégrade. Phase intensive avant son rendez-vous.
+  const dJeanne = generer({
+    patient: jeanne, joursHistorique: 35, graine: 11,
     profilDebut: { off: 1.9, on: 0.8, delaiMin: 40, dureeEffetMin: 230 },
     profilFin: { off: 2.75, on: 1.5, delaiMin: 40, dureeEffetMin: 150 },
     joursIntensifs: [-3, -2, -1],
@@ -135,13 +141,13 @@ export function creerEtatDemo(maintenant: Date): EtatApp {
 
   return {
     version: 1,
-    patients: [jean, marie, paul],
-    prises: [...dJean.prises, ...dMarie.prises, ...dPaul.prises],
-    mesures: [...dJean.mesures, ...dMarie.mesures, ...dPaul.mesures],
+    patients: [jeanne, marie, paul],
+    prises: [...dJeanne.prises, ...dMarie.prises, ...dPaul.prises],
+    mesures: [...dJeanne.mesures, ...dMarie.mesures, ...dPaul.mesures],
     signalements,
     phases: [],
     notifies: [],
     decalageMinutes: 0,
-    patientConnecte: null,
+    patientConnecte: 'jeanne-martin', // espace patient : toujours Jeanne Martin
   }
 }

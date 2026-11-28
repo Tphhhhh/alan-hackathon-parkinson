@@ -172,7 +172,7 @@ function imageNenuphar(s: EtatNenuphar, a: number | null, t: number): number {
   return Math.round(k * 3)
 }
 
-type EtatMain = 'vue' | 'aucune' | 'autre'
+export type EtatMain = 'vue' | 'aucune' | 'autre'
 
 /**
  * `main` : la main testée ; seule celle-ci est tracée.
@@ -180,17 +180,19 @@ type EtatMain = 'vue' | 'aucune' | 'autre'
  * `onPret` : le suivi en direct marche (sinon le test garde une durée fixe).
  * `onTapotement` : appelé à chaque tapotement repéré (chaque « pouf » du nénuphar).
  */
-export function TraceMain({ videoRef, main, afficherEtat, nenuphar, onPret, onTapotement }: {
+export function TraceMain({ videoRef, main, afficherEtat, nenuphar, onPret, onTapotement, onEtatMain }: {
   videoRef: RefObject<HTMLVideoElement | null>
   main: Main
   afficherEtat: boolean
   nenuphar: boolean
   onPret: () => void
   onTapotement: () => void
+  /** Appelé quand la main testée apparaît ou disparaît (« vue », « aucune », « autre » main). */
+  onEtatMain?: (etat: EtatMain) => void
 }) {
-  const rappels = useRef({ onPret, onTapotement })
+  const rappels = useRef({ onPret, onTapotement, onEtatMain })
   useEffect(() => {
-    rappels.current = { onPret, onTapotement }
+    rappels.current = { onPret, onTapotement, onEtatMain }
   })
   const calqueRef = useRef<HTMLCanvasElement>(null)
   const nenupharRef = useRef<HTMLImageElement>(null)
@@ -198,11 +200,13 @@ export function TraceMain({ videoRef, main, afficherEtat, nenuphar, onPret, onTa
   const etatNenuphar = useRef(nouvelEtatNenuphar())
   const nenupharActif = useRef(false)
   const mainRef = useRef<Main>(main)
+  const vueRef = useRef<EtatMain | null>(null)
 
   useEffect(() => {
     etatNenuphar.current = nouvelEtatNenuphar()
     nenupharActif.current = nenuphar
     mainRef.current = main
+    vueRef.current = null // nouvelle main : on repart de zéro (l'état sera ré-annoncé à l'image suivante)
   }, [nenuphar, main])
 
   useEffect(() => {
@@ -213,7 +217,6 @@ export function TraceMain({ videoRef, main, afficherEtat, nenuphar, onPret, onTa
   useEffect(() => {
     if (!MODELE_REEL) return
     let arrete = false
-    let vue: EtatMain | null = null
 
     chargerSuiviDirect().then((suivi) => {
       if (!arrete) rappels.current.onPret()
@@ -241,9 +244,10 @@ export function TraceMain({ videoRef, main, afficherEtat, nenuphar, onPret, onTa
             }
           }
           const v: EtatMain = points ? 'vue' : autre ? 'autre' : 'aucune'
-          if (v !== vue) {
-            vue = v
+          if (v !== vueRef.current) {
+            vueRef.current = v
             setEtatMain(v)
+            rappels.current.onEtatMain?.(v)
           }
         }
         // Une détection par image de la caméra (pas plus) ; à défaut, à chaque rafraîchissement de l'écran.

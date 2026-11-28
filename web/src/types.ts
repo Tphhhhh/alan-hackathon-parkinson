@@ -33,6 +33,18 @@ export interface Patient {
   /** Dates des changements de traitement (ISO). */
   changementsTraitement: string[]
   creeLe: string
+  /** Coordonnées et entourage, affichés dans « Compte » (téléphone). Facultatif. */
+  profil?: ProfilPatient
+}
+
+export interface ProfilPatient {
+  telephone: string
+  email: string
+  adresse: string
+  neurologue: string
+  medecinTraitant: string
+  pharmacie: string
+  aidant: { nom: string; lien: string; telephone: string } | null
 }
 
 /** Phase intensive lancée à la main ou déclenchée automatiquement.

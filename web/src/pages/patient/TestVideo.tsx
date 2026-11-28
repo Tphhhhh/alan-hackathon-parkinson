@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import type { Moment } from '../../types'
 import { ecartHeurePrevue, LIBELLES_MOMENT } from '../../lib/protocole'
-import { ajouterMesure, lireEtat, maintenant, minutesDepuisDernierePrise, uid, useEtat } from '../../lib/store'
+import { ajouterMesure, lireEtat, maintenant, minutesDepuisDernierePrise, PATIENTE_DEMO, uid, useEtat } from '../../lib/store'
 import { analyser, MODELE_REEL } from '../../model'
 import type { EnregistrementMain } from '../../model'
 import { EtapesGeste, GesteAnime, Grenouille } from '../../components/Mascotte'
 import { TraceMain } from '../../components/TraceMain'
+import type { EtatMain } from '../../components/TraceMain'
 
 /** Durée fixe d'une main si le suivi en direct ne marche pas (serveur du modèle arrêté). */
 const DUREE_MAIN_MS = 10_000
@@ -14,6 +15,10 @@ const DUREE_MAIN_MS = 10_000
 const OBJECTIF_TAPOTEMENTS = 10
 const DUREE_MAX_MS = 20_000 // un patient très lent n'attend pas indéfiniment
 const DELAI_FIN_MS = 600 // on laisse finir la dernière fermeture des doigts avant d'arrêter
+/** La main doit rester visible ce temps-là avant que le compte à rebours démarre tout seul. */
+const MAIN_STABLE_MS = 800
+/** Sans suivi de la main au bout de ce délai, un bouton de secours permet de démarrer. */
+const DELAI_SECOURS_MS = 6000
 /** Même taille de grenouille sur les écrans « analyse », « bravo » et « recommencer ». */
 const HAUTEUR_GRENOUILLE_ETAT = 190
 const MOMENTS: Moment[] = ['reveil', 'pic_matin', 'fin_dose', 'pic_aprem', 'demande']
@@ -21,7 +26,7 @@ const MOMENTS: Moment[] = ['reveil', 'pic_matin', 'fin_dose', 'pic_aprem', 'dema
 type Etape =
   | { type: 'intro' }
   | { type: 'repas' }
-  | { type: 'camera' }
+  | { type: 'camera'; main: 'droite' | 'gauche' }  // attend que la main soit vue, puis démarre seul
   | { type: 'compte'; main: 'droite' | 'gauche'; n: number }
   | { type: 'rec'; main: 'droite' | 'gauche'; progression: number }
   | { type: 'analyse' }
@@ -42,10 +47,11 @@ export function TestVideo() {
   const [params] = useSearchParams()
   const momentParam = params.get('moment') as Moment | null
   const moment: Moment = momentParam && MOMENTS.includes(momentParam) ? momentParam : 'demande'
-  const patient = e.patients.find((p) => p.id === e.patientConnecte) ?? null
+  const patient = e.patients.find((p) => p.id === PATIENTE_DEMO) ?? e.patients.find((p) => p.id === e.patientConnecte) ?? null
 
   const [etape, setEtape] = useState<Etape>({ type: 'intro' })
-  const [repas, setRepas] = useState(false)
+  // Le test démarre sans clic : on lit le repas dans une référence, toujours à jour (l'état React serait périmé ici).
+  const repasRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const fluxRef = useRef<MediaStream | null>(null)
   const annuleRef = useRef(false)
@@ -56,6 +62,12 @@ export function TestVideo() {
   const tapotementsRef = useRef<number[]>([])
   const [tapotements, setTapotements] = useState(0)
   const surPret = () => { suiviPretRef.current = true; setSuiviPret(true) }
+  // Démarrage automatique : depuis quand la bonne main est visible (null : pas vue).
+  const mainVueDepuisRef = useRef<number | null>(null)
+  const surEtatMain = (etat: EtatMain) => { mainVueDepuisRef.current = etat === 'vue' ? performance.now() : null }
+  const forcerRef = useRef(false)
+  const [secours, setSecours] = useState(false)
+  const enCoursRef = useRef(false)
   const surTapotement = () => {
     if (!enRecRef.current) return
     tapotementsRef.current.push(performance.now())
@@ -91,7 +103,7 @@ export function TestVideo() {
         video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
       })
       fluxRef.current = flux
-      setEtape({ type: 'camera' })
+      void lancer()
     } catch {
       setEtape({ type: 'erreur', message: "L'accès à la caméra a été refusé ou aucune caméra n'est disponible." })
     }
@@ -140,6 +152,7 @@ export function TestVideo() {
     const now = maintenant()
     const minutes = minutesDepuisDernierePrise(lireEtat(), patient.id, now)
     try {
+      const repas = repasRef.current
       const r = await analyser(enregistrements, { moment, minutesDepuisPrise: minutes, repas })
       if (annuleRef.current) return
       if (r.confiance < 0.5) { setEtape({ type: 'qualite' }); return }
@@ -156,10 +169,27 @@ export function TestVideo() {
     // La vidéo n'est ni stockée ni envoyée : les Blob sont libérés ici.
   }
 
+  /** Attend que la main soit vue (stable), ou un clic sur le bouton de secours si le suivi ne marche pas. */
+  const attendreMain = (main: 'droite' | 'gauche') => new Promise<void>((resoudre) => {
+    setEtape({ type: 'camera', main })
+    setSecours(false)
+    forcerRef.current = false
+    const debut = performance.now()
+    const id = setInterval(() => {
+      const depuis = mainVueDepuisRef.current
+      const vue = suiviPretRef.current && depuis !== null && performance.now() - depuis >= MAIN_STABLE_MS
+      if (annuleRef.current || vue || forcerRef.current) { clearInterval(id); resoudre(); return }
+      if (!suiviPretRef.current && performance.now() - debut > DELAI_SECOURS_MS) setSecours(true)
+    }, 100)
+  })
+
   const lancer = async () => {
+    if (enCoursRef.current) return
+    enCoursRef.current = true
     const enregistrements: EnregistrementMain[] = []
     try {
       for (const main of ['droite', 'gauche'] as const) {
+        await attendreMain(main)
         for (let n = 3; n > 0; n--) {
           if (annuleRef.current) return
           setEtape({ type: 'compte', main, n })
@@ -171,12 +201,14 @@ export function TestVideo() {
     } catch {
       couperCamera()
       setEtape({ type: 'erreur', message: "L'enregistrement de la vidéo a échoué." })
+    } finally {
+      enCoursRef.current = false
     }
   }
 
   const surCamera = etape.type === 'camera' || etape.type === 'compte' || etape.type === 'rec'
   const nomMain = (m: 'droite' | 'gauche') => (m === 'droite' ? 'Main droite' : 'Main gauche')
-  const mainEnCours = etape.type === 'compte' || etape.type === 'rec' ? etape.main : 'droite'
+  const mainEnCours = etape.type === 'camera' || etape.type === 'compte' || etape.type === 'rec' ? etape.main : 'droite'
 
   return (
     <div className="p-page">
@@ -206,8 +238,8 @@ export function TestVideo() {
           <div className="p-carte" style={{ display: 'grid', gap: 22 }}>
             <h2 className="p-h2">Avez-vous mangé dans l'heure qui précède ?</h2>
             <div className="p-choix">
-              <button onClick={() => { setRepas(true); ouvrirCamera() }}>Oui</button>
-              <button onClick={() => { setRepas(false); ouvrirCamera() }}>Non</button>
+              <button onClick={() => { repasRef.current = true; ouvrirCamera() }}>Oui</button>
+              <button onClick={() => { repasRef.current = false; ouvrirCamera() }}>Non</button>
             </div>
           </div>
         )}
@@ -219,13 +251,13 @@ export function TestVideo() {
             <div className="p-camera">
               <video ref={videoRef} muted playsInline />
               <TraceMain videoRef={videoRef} main={mainEnCours} afficherEtat={etape.type !== 'rec'}
-                nenuphar={etape.type === 'compte' || etape.type === 'rec'} onPret={surPret} onTapotement={surTapotement} />
+                nenuphar={etape.type === 'compte' || etape.type === 'rec'} onPret={surPret} onTapotement={surTapotement} onEtatMain={surEtatMain} />
               {etape.type === 'rec' && suiviPret && (
                 <div className="compteur" aria-live="polite">
                   <b>{Math.min(tapotements, OBJECTIF_TAPOTEMENTS)}</b> / {OBJECTIF_TAPOTEMENTS}
                 </div>
               )}
-              {etape.type === 'camera' && <div className="bandeau">Placez votre main droite dans le cadre</div>}
+              {etape.type === 'camera' && <div className="bandeau">{nomMain(etape.main)} : montrez-la à la caméra, le test démarre tout seul</div>}
               {etape.type === 'compte' && (
                 <>
                   <div className="bandeau">{nomMain(etape.main)} : préparez-vous</div>
@@ -242,8 +274,10 @@ export function TestVideo() {
             </div>
             <GesteAnime main={mainEnCours} />
             </div>
-            {etape.type === 'camera' && (
-              <button className="p-btn principal grand" onClick={lancer}>Je suis prêt(e), on commence</button>
+            {/* Plus de bouton : le compte à rebours démarre dès que la main est vue.
+                Bouton de secours seulement si le suivi de la main ne marche pas (serveur du modèle arrêté). */}
+            {etape.type === 'camera' && secours && (
+              <button className="p-btn grand" onClick={() => { forcerRef.current = true }}>Commencer quand même</button>
             )}
           </div>
         )}

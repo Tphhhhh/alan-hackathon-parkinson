@@ -21,12 +21,12 @@ Puis ouvrir l'adresse affichée (http://localhost:5173). La caméra fonctionne s
 
 - Les données restent **dans le navigateur** (localStorage). Ouvrez l'espace patient et l'espace soignant dans **deux onglets** : ils se mettent à jour l'un l'autre.
 - 3 patients d'exemple sont chargés au premier lancement :
-  - **Jean Martin** (code `JM4K2P`) : en phase intensive avant son RDV, l'effet de chaque prise s'épuise avant la suivante, 2 alertes.
+  - **Jeanne Martin** (code `JM4K2P`) : en phase intensive avant son RDV, l'effet de chaque prise s'épuise avant la suivante, 2 alertes.
   - **Paul Lefèvre** (code `PL9T5R`) : chute signalée hier, phase intensive déclenchée automatiquement.
   - **Marie Dubois** (code `MD7Q3X`) : stable, en entretien.
 - La **barre noire** en haut fait avancer l'heure (+15 min, +1 h, demain 7:00) pour montrer les rappels sans attendre. « Réinitialiser la démo » recharge les données d'exemple.
 
-Scénario conseillé : patient Jean → « J'ai pris mon médicament » → « +1 h » → le rappel arrive → test vidéo → onglet soignant, la vidéo apparaît dans la fiche de Jean → « Rapport d'une page ».
+Scénario conseillé : patiente Jeanne → « J'ai pris mon médicament » → « +1 h » → le rappel arrive → test vidéo → onglet soignant, la vidéo apparaît dans la fiche de Jean → « Rapport d'une page ».
 
 ## Ce qui est simulé
 

@@ -140,3 +140,13 @@ input, select, textarea { font: inherit; color: inherit; }
   .rapport { margin: 0; box-shadow: none; width: auto; min-height: 0; padding: 0; }
   @page { size: A4; margin: 12mm; }
 }
+
+/* ---------- Aperçu téléphone (démo sur ordinateur) ---------- */
+.apercu-mobile { min-height: calc(100vh - 36px); display: flex; align-items: center; justify-content: center; gap: 64px; padding: 28px; background: radial-gradient(120% 90% at 30% 0%, #dcefc0 0%, #eaf3d6 40%, var(--fond) 100%); flex-wrap: wrap; }
+.apercu-texte { max-width: 380px; display: grid; gap: 12px; }
+.apercu-texte .discret { font-size: 17px; line-height: 1.5; }
+.apercu-boutons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+/* Cadre d'iPhone : 390 × 844, l'écran de référence des téléphones récents. */
+.telephone { position: relative; width: 390px; height: 844px; max-height: calc(100vh - 100px); border-radius: 54px; border: 14px solid #1b1f1d; background: #1b1f1d; box-shadow: 0 30px 80px rgba(30, 45, 34, 0.35), inset 0 0 0 2px #3a403c; overflow: hidden; box-sizing: content-box; }
+.telephone iframe { width: 100%; height: 100%; border: 0; border-radius: 40px; background: var(--fond); display: block; }
+.telephone-encoche { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 110px; height: 30px; border-radius: 20px; background: #1b1f1d; z-index: 2; }

@@ -52,3 +52,40 @@ export function IconeCloche({ taille = 24 }: { taille?: number }) {
     </svg>
   )
 }
+
+export function IconeMaison({ taille = 24 }: { taille?: number }) {
+  return (
+    <svg width={taille} height={taille} viewBox="0 0 24 24" {...base} aria-hidden="true">
+      <path d="M3.5 10.5L12 3.5l8.5 7" />
+      <path d="M5.5 9v11h13V9" />
+      <path d="M10 20v-5.5h4V20" />
+    </svg>
+  )
+}
+
+export function IconeCalendrier({ taille = 24 }: { taille?: number }) {
+  return (
+    <svg width={taille} height={taille} viewBox="0 0 24 24" {...base} aria-hidden="true">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </svg>
+  )
+}
+
+export function IconeAlerte({ taille = 24 }: { taille?: number }) {
+  return (
+    <svg width={taille} height={taille} viewBox="0 0 24 24" {...base} aria-hidden="true">
+      <path d="M12 3.5L21 19.5H3z" />
+      <path d="M12 10v4.5M12 17.2v.1" />
+    </svg>
+  )
+}
+
+export function IconePersonne({ taille = 24 }: { taille?: number }) {
+  return (
+    <svg width={taille} height={taille} viewBox="0 0 24 24" {...base} aria-hidden="true">
+      <circle cx="12" cy="8.5" r="4" />
+      <path d="M4.5 20.5c1.2-3.8 4-5.5 7.5-5.5s6.3 1.7 7.5 5.5" />
+    </svg>
+  )
+}

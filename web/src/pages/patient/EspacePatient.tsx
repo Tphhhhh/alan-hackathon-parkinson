@@ -7,59 +7,39 @@ import type { Journee } from '../../lib/protocole'
 import { prisesPrevuesDuJour } from '../../lib/prises'
 import type { PrisePrevue } from '../../lib/prises'
 import {
-  ajouterSignalement, annulerConfirmation, confirmerPrise, connecterPatient, uid, useEtat, useMaintenant,
+  ajouterSignalement, annulerConfirmation, confirmerPrise, connecterPatient, PATIENTE_DEMO, uid, useEtat, useMaintenant,
 } from '../../lib/store'
 import { ajouterMinutes, debutJour, fmtDate, fmtDateLongue, fmtHeure, MINUTE } from '../../lib/temps'
 import { Grenouille } from '../../components/Mascotte'
 import type { Pose } from '../../components/Mascotte'
 import { notificationsSupportees, useRappels } from './useRappels'
 import { MaJournee } from './MaJournee'
+import { AccueilMobile } from './AccueilMobile'
+import { usePetitEcran } from '../../lib/ecran'
 
 export function EspacePatient() {
   const e = useEtat()
-  const patient = e.patients.find((p) => p.id === e.patientConnecte) ?? null
-  return <div className="p-page">{patient ? <Accueil patient={patient} /> : <Connexion />}</div>
+  const jeanne = e.patients.find((p) => p.id === PATIENTE_DEMO) ?? null
+  // Jeanne Martin d'office : pas d'écran de choix du patient.
+  useEffect(() => { if (jeanne && e.patientConnecte !== jeanne.id) connecterPatient(jeanne.id) }, [jeanne, e.patientConnecte])
+  const patient = jeanne ?? e.patients.find((p) => p.id === e.patientConnecte) ?? null
+  return (
+    <div className="p-page">
+      {patient ? <Accueil patient={patient} /> : (
+        // Anciennes données sans Jeanne Martin : il suffit de réinitialiser la démo.
+        <div className="p-col" style={{ paddingTop: 60 }}>
+          <div className="p-carte p-centre p-etat">
+            <Grenouille pose="ok-face" hauteur={150} />
+            <h2 className="p-h2">Patiente de démo introuvable</h2>
+            <p style={{ color: 'var(--encre-douce)' }}>Cliquez sur « Réinitialiser la démo » dans la barre noire en haut.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
 // ---------------------------------------------------------------------------
-
-function Connexion() {
-  const e = useEtat()
-  const [code, setCode] = useState('')
-  const [erreur, setErreur] = useState(false)
-  const valider = () => {
-    const p = e.patients.find((x) => x.code === code.trim().toUpperCase())
-    if (p) connecterPatient(p.id)
-    else setErreur(true)
-  }
-  return (
-    <>
-      <div className="p-hero">
-        <div className="p-scene">
-          <div className="p-bulle">Bonjour ! Entrez le <strong>code</strong> que votre neurologue vous a donné.</div>
-          <Grenouille pose="coucou" hauteur={210} />
-        </div>
-      </div>
-      <div className="p-col">
-        <div className="p-pile">
-          <div className="p-carte" style={{ display: 'grid', gap: 16 }}>
-            <input className="p-code" value={code} maxLength={6} placeholder="······" autoFocus aria-label="Code patient"
-              onChange={(ev) => { setCode(ev.target.value); setErreur(false) }}
-              onKeyDown={(ev) => ev.key === 'Enter' && valider()} />
-            {erreur && <p style={{ color: 'var(--rouge)', fontWeight: 700 }}>Ce code ne correspond à aucun patient.</p>}
-            <button className="p-btn principal grand" onClick={valider} disabled={code.trim().length < 6}>Continuer</button>
-          </div>
-          <p className="p-section">Démo : patients disponibles</p>
-          {e.patients.map((p) => (
-            <button key={p.id} className="p-btn" style={{ justifyContent: 'space-between' }} onClick={() => connecterPatient(p.id)}>
-              <span>{p.prenom} {p.nom}</span><code style={{ fontSize: 18 }}>{p.code}</code>
-            </button>
-          ))}
-        </div>
-      </div>
-    </>
-  )
-}
 
 // ---------------------------------------------------------------------------
 
@@ -94,6 +74,7 @@ function Accueil({ patient }: { patient: Patient }) {
   const [confirmation, setConfirmation] = useState<{ id: string; heure: Date } | null>(null)
   const [signaler, setSignaler] = useState(false)
   const [voirTraitement, setVoirTraitement] = useState(false)
+  const petitEcran = usePetitEcran()
   // Notifications : l'autorisation est demandée au premier clic sur la page (le navigateur exige un clic du patient).
   useEffect(() => {
     if (!notificationsSupportees() || Notification.permission !== 'default') return
@@ -121,13 +102,20 @@ function Accueil({ patient }: { patient: Patient }) {
 
   return (
     <>
+      {petitEcran ? (
+        <AccueilMobile patient={patient} now={now} j={j} prises={prises} confirmation={conf}
+          onConfirmer={confirmer}
+          onAnnulerConfirmation={() => { if (conf) annulerConfirmation(conf.id); setConfirmation(null) }}
+          onSignaler={() => setSignaler(true)} onTraitement={() => setVoirTraitement(true)}
+        />
+      ) : (<>
       {/* Toute la page tient dans l'écran, sans défilement : bandeau en haut, « Ma journée » sur toute la largeur. */}
       <div className="p-accueil">
       {/* Bandeau : marque, bonjour et pastilles à gauche ; bulle et grenouille à droite. */}
       <div className="p-hero p-hero-ligne">
         <div className="p-puces">
           <span className="marque p-marque">Rainette</span>
-          <p className="p-bonjour">Bonjour {patient.prenom} <span>· {fmtDateLongue(now)} · {fmtHeure(now)}</span></p>
+          <p className="p-bonjour">Bonjour {patient.prenom} <span><span className="p-sep">· </span>{fmtDateLongue(now)} · {fmtHeure(now)}</span></p>
           <div className="p-puces-ligne">
             {j.jourVideo && <span className="p-puce">{faites} / {j.taches.length} vidéos aujourd'hui</span>}
             {intensive && <span className="p-puce renforce" title={j.info.raison ?? ''}>Semaine renforcée{j.info.jusquAu ? ` · jusqu'au ${fmtDate(j.info.jusquAu)}` : ''}</span>}
@@ -147,10 +135,10 @@ function Accueil({ patient }: { patient: Patient }) {
           <button className="p-lien" onClick={() => navigate('/patient/test?moment=demande')}>Je me sens bloqué(e)</button>
           <button className="p-lien" onClick={() => setVoirTraitement(true)}>Mon traitement</button>
           <button className="p-lien" onClick={() => setSignaler(true)}>Signaler une chute</button>
-          <button className="p-lien" onClick={() => connecterPatient(null)}>Changer de patient</button>
         </>} />
       </div>
       </div>
+      </>)}
 
       {voirTraitement && (
         <div className="modale-fond" onClick={() => setVoirTraitement(false)}>

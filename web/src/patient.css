@@ -262,3 +262,245 @@ body.sans-defilement .p-page { flex: 1; min-height: 0; display: flex; flex-direc
   .p-case { padding: 8px 12px; gap: 6px; }
   .p-case .p-btn { padding: 8px 12px; }
 }
+
+/* ======================================================================
+   Version téléphone (écran ≤ 700 px de large). Même app, disposition en une colonne :
+   on fait défiler verticalement, comme dans toute app de téléphone. Gros boutons pour le pouce.
+   ====================================================================== */
+@media (max-width: 700px) {
+  /* Pas de barre de défilement visible, comme sur un vrai téléphone. */
+  html { scrollbar-width: none; }
+  html::-webkit-scrollbar { display: none; }
+  /* Haut des écrans : place pour l'encoche du téléphone. */
+  .p-hero { padding-top: 46px; }
+  .p-page > .p-col { padding-top: 46px !important; padding-left: 12px; padding-right: 12px; }
+  /* Bandeau : marque, bonjour et pastilles, puis la bulle et une petite grenouille. */
+  .p-hero.p-hero-ligne { flex-wrap: wrap; gap: 8px; padding: 46px 16px 0; } /* 46 px : place pour l'encoche */
+  .p-hero-ligne .p-puces { width: 100%; }
+  .p-marque { font-size: 28px; }
+  .p-bonjour { font-size: 22px; }
+  .p-bonjour span { display: block; font-size: 20px; }
+  .p-bonjour .p-sep { display: none; }
+  .p-puce { font-size: 14px; padding: 5px 12px; }
+  .p-hero-ligne .p-scene { width: 100%; max-width: 100%; margin-left: 0; min-height: 0; }
+  .p-hero-ligne .p-bulle { flex: 1; max-width: none; margin-bottom: 12px; font-size: 20px; padding: 12px 16px; }
+  .p-hero-ligne .p-scene img { height: 84px !important; }
+
+  /* « Ma journée » : une carte pleine largeur, liste verticale. */
+  .p-accueil-corps { padding: 0 10px 16px; }
+  .p-journee { padding: 14px 12px; gap: 14px; border-radius: 24px; }
+  .p-fleche { width: 50px; height: 50px; font-size: 32px; }
+  .p-journee-titre strong { font-size: 24px; }
+  .p-liste-mobile { display: grid; gap: 22px; }
+  .p-bloc-prise { display: grid; gap: 10px; }
+  .p-bloc-titre { margin: 0; display: flex; align-items: baseline; gap: 10px; font-size: 20px; font-weight: 400; color: var(--encre-douce); padding-bottom: 6px; border-bottom: 3px solid var(--accent-clair); }
+  .p-bloc-titre strong { font-size: 30px; font-weight: 700; color: var(--accent); }
+  .p-bloc-ligne { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .p-bloc-nom { display: flex; flex-direction: column; gap: 2px; font-size: 20px; font-weight: 700; line-height: 1.15; }
+  .p-bloc-nom svg { color: var(--accent); }
+  .p-bloc-ligne .p-case { min-height: 72px; }
+  .p-case .p-btn { white-space: nowrap; padding: 14px 10px; font-size: 21px; }
+  .p-case .p-btn svg { display: inline; }
+
+  /* Pied : calendrier en grand bouton, liens les uns sous les autres. */
+  .p-journee-pied { flex-direction: column; align-items: stretch; }
+  .p-journee-pied .p-btn { width: 100%; }
+  .p-journee-liens { margin-left: 0; flex-direction: column; align-items: center; gap: 10px; padding-top: 4px; }
+
+  /* Calendrier et fenêtres : pleine largeur. */
+  .modale { padding: 18px; border-radius: 24px; }
+  .p-cal-grille { gap: 5px; }
+  .p-cal-jour { min-height: 0; border-radius: 12px; font-size: 18px; }
+  .p-cal-entete { font-size: 14px; }
+
+  /* Rappels : en bas, sur toute la largeur. */
+  .p-toast { left: 10px; right: 10px; bottom: 10px; width: auto; }
+
+  /* Test vidéo : démonstration au-dessus, caméra en portrait. */
+  .p-camera-zone { grid-template-columns: 1fr; gap: 12px; }
+  .p-camera-zone .p-camera { grid-column: 1; grid-row: 2; aspect-ratio: 3 / 4; border-radius: 24px; }
+  .p-camera-zone.droite .p-geste-anime, .p-camera-zone.gauche .p-geste-anime { grid-column: 1; grid-row: 1; height: 150px; }
+  .p-camera .bandeau { font-size: 21px; padding: 14px 16px; }
+  .p-camera .compteur { left: 12px; bottom: 22px; font-size: 24px; padding: 6px 16px; }
+  .p-camera .compteur b { font-size: 34px; }
+  .p-camera .etat-main { left: 12px; right: 12px; bottom: 22px; font-size: 20px; text-align: center; }
+  .p-camera .rec { right: 12px; bottom: 22px; font-size: 18px; }
+  .p-camera .compte { font-size: 120px; }
+  .p-etat { min-height: 0; padding: 26px 18px; }
+  /* Écrans du test : rien ne dépasse en largeur. */
+  .p-page .p-carte { padding: 18px 16px; min-width: 0; }
+  .p-page .p-carte * { min-width: 0; }
+  .p-page .p-carte img[style] { height: 96px !important; width: auto !important; flex: none; }  /* grenouille de l introduction */
+  .p-page > .p-col > div:first-child .p-btn { padding: 10px 16px; white-space: nowrap; }  /* bouton Retour */
+  .p-geste { gap: 6px; }
+  .p-geste-etape { padding: 14px 4px 10px; border-radius: 18px; font-size: 16px; }
+  .p-geste-etape img { height: 76px; }
+  .p-geste-num { left: 6px; top: 6px; width: 26px; height: 26px; font-size: 15px; }
+  .p-h2 { font-size: 26px; }
+}
+
+/* ======================================================================
+   Téléphone : échelle de texte d'app mobile (17-18 px le texte, 20-22 px les titres)
+   et lignes de « Ma journée » sur une seule rangée. Les boutons restent grands pour le pouce.
+   ====================================================================== */
+@media (max-width: 700px) {
+  .p-page { font-size: 17px; }
+
+  /* Bandeau */
+  .p-hero.p-hero-ligne { gap: 4px; }
+  .p-marque { font-size: 22px; margin-bottom: 2px; }
+  .p-bonjour { font-size: 19px; }
+  .p-bonjour span { font-size: 16px; }
+  .p-puce { font-size: 11px; padding: 4px 10px; letter-spacing: 0.06em; }
+  .p-puces-ligne { gap: 6px; }
+  .p-hero-ligne .p-bulle { font-size: 17px; padding: 10px 14px; border-radius: 18px; margin-bottom: 8px; }
+  .p-hero.p-hero-ligne .p-scene img { height: 64px !important; }
+  .p-hero.p-hero-ligne .p-scene { min-height: 0; }
+
+  /* En-tête de « Ma journée » */
+  .p-journee { padding: 12px; gap: 12px; }
+  .p-fleche { width: 40px; height: 40px; font-size: 26px; }
+  .p-journee-titre strong { font-size: 20px; }
+  .p-journee-titre span { font-size: 15px; }
+
+  /* Blocs par prise */
+  .p-liste-mobile { gap: 16px; }
+  .p-bloc-prise { gap: 6px; }
+  .p-bloc-titre { font-size: 15px; gap: 8px; padding-bottom: 4px; border-bottom-width: 2px; }
+  .p-bloc-titre strong { font-size: 22px; }
+
+  /* Une ligne = une rangée : nom à gauche, état ou bouton à droite. */
+  .p-bloc-ligne { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; min-height: 52px; padding: 4px 0; border-bottom: 1px solid var(--trait); }
+  .p-bloc-prise .p-bloc-ligne:last-child { border-bottom: none; }
+  .p-bloc-nom { flex-direction: row; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; }
+  .p-bloc-nom svg { width: 22px; height: 22px; flex: none; }
+  .p-bloc-ligne .p-case { min-height: 0; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; box-shadow: none; }
+  .p-bloc-ligne .p-case.maintenant { box-shadow: inset 0 0 0 2px var(--lime); }
+  .p-bloc-ligne .p-case-haut { min-height: 0; gap: 6px; }
+  .p-bloc-ligne .p-case-texte { font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .p-bloc-ligne .p-case-coche { width: 24px; height: 24px; font-size: 15px; }
+  /* Le bouton remplace l'état quand il faut agir : on cache le texte pour garder une seule rangée. */
+  .p-bloc-ligne .p-case:has(.p-btn) { padding: 0; background: none; box-shadow: none; }
+  .p-bloc-ligne .p-case:has(.p-btn) .p-case-haut { display: none; }
+  .p-bloc-ligne .p-case .p-btn { width: auto; padding: 10px 16px; font-size: 16px; border-radius: 14px; min-height: 44px; }
+  .p-bloc-ligne .p-case .p-btn svg { width: 20px; height: 20px; }
+
+  /* Pied */
+  .p-journee-pied .p-btn { font-size: 17px; padding: 12px; border-radius: 14px; }
+  .p-journee-liens .p-lien { font-size: 16px; }
+  .p-journee-liens { gap: 6px; }
+
+  /* Rappel */
+  .p-toast { padding: 14px; border-radius: 20px; gap: 4px 10px; }
+  .p-toast strong { font-size: 18px; }
+  .p-toast p { font-size: 16px !important; }
+  .p-toast img { height: 56px !important; }
+  .p-toast .p-btn { font-size: 17px; padding: 12px; }
+
+  /* Écrans du test vidéo et fenêtres */
+  .p-h2 { font-size: 22px; }
+  .p-page .p-carte p, .p-page .p-carte li { font-size: 17px !important; }
+  .p-page .p-carte h1 { font-size: 22px; }
+  .p-btn { font-size: 17px; padding: 12px 18px; border-radius: 14px; }
+  .p-btn.grand { font-size: 19px; padding: 16px; }
+  .p-puce { font-size: 11px; }
+  .p-choix button { font-size: 20px; padding: 18px; }
+  .p-geste-etape { font-size: 14px; }
+  .p-camera .bandeau { font-size: 17px; padding: 12px 14px; }
+  .p-camera .compteur { font-size: 18px; }
+  .p-camera .compteur b { font-size: 28px; }
+  .p-camera .etat-main { font-size: 16px; padding: 8px 14px; }
+  .p-camera .rec { font-size: 15px; padding: 6px 12px; }
+  .p-geste-anime span { font-size: 16px; }
+  .p-cal-jour { font-size: 16px; }
+  .p-cal-legende { font-size: 14px; }
+  .modale h2 { font-size: 22px !important; }
+  .modale p { font-size: 17px; }
+}
+
+/* ======================================================================
+   Accueil téléphone (AccueilMobile.tsx) : échelle et structure des apps de santé mobiles.
+   Titres 16-18 px, texte 14-15 px, cartes blanches très arrondies, navigation flottante en bas.
+   ====================================================================== */
+.m-accueil { min-height: 100%; padding: 46px 16px 112px; background: linear-gradient(#e6f2d4 0, var(--fond) 280px); font-size: 15px; color: var(--encre); }
+
+/* Barre du haut */
+.m-haut { display: flex; align-items: center; gap: 10px; }
+.m-avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--grenouille); color: #fff; font-weight: 700; font-size: 16px; display: grid; place-items: center; }
+.m-bonjour { flex: 1; min-width: 0; display: grid; justify-items: center; text-align: center; line-height: 1.2; background: rgba(255, 255, 255, 0.8); border: 1px solid #fff; border-radius: 999px; padding: 6px 16px; }
+.m-bonjour strong { font-size: 16px; }
+.m-bonjour span { font-size: 13px; color: var(--encre-douce); }
+.m-marque { font-size: 17px; flex: none; }
+
+/* Carte « à faire maintenant » */
+.m-carte-action { position: relative; margin-top: 16px; min-height: 150px; display: flex; padding: 18px; border-radius: 24px; overflow: hidden; background: linear-gradient(135deg, #eff8df 0%, #fdf5e6 100%); box-shadow: 0 8px 24px rgba(47, 107, 42, 0.13); }
+.m-carte-texte { position: relative; z-index: 1; max-width: 66%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.m-carte-texte strong { font-size: 18px; line-height: 1.25; }
+.m-carte-texte > span { font-size: 14.5px; color: var(--encre-douce); line-height: 1.35; }
+.m-carte-grenouille { position: absolute; right: 4px; bottom: -8px; }
+.m-bouton { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 10px 18px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; box-shadow: 0 4px 12px rgba(47, 107, 42, 0.25); }
+.m-bouton.secondaire { background: #fff; color: var(--accent); box-shadow: 0 0 0 1px #dfe8d4; }
+.m-bouton.petit { margin-top: 0; padding: 8px 14px; font-size: 14px; white-space: nowrap; flex: none; }
+
+/* Tuiles d'accès rapide */
+.m-tuiles { margin-top: 14px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.m-tuile { min-height: 76px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #f1ebe4; border-radius: 20px; background: #fff; box-shadow: 0 4px 14px rgba(30, 45, 34, 0.06); text-align: left; font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--encre); cursor: pointer; }
+.m-tuile:active { transform: scale(0.98); }
+.m-tuile-icone { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-clair); color: var(--accent); }
+.m-tuile-icone svg { width: 24px; height: 24px; }
+.m-tuile-icone.rouge { background: var(--rouge-clair); color: var(--rouge); }
+.m-tuile-icone.orange { background: var(--orange-clair); color: var(--orange); }
+
+/* Carte d'info */
+.m-info { margin-top: 12px; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid #efe8e0; border-radius: 20px; background: #fff; }
+.m-info-icone { flex: none; color: var(--orange); }
+.m-info div { display: grid; gap: 2px; }
+.m-info strong { font-size: 15.5px; }
+.m-info span { font-size: 13.5px; color: var(--encre-douce); }
+
+/* Ma journée */
+.m-titre-section { margin: 24px 2px 8px; font-size: 18px; font-weight: 700; }
+.m-jours { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.m-jour { flex: none; display: inline-flex; align-items: center; border: 0; border-radius: 12px; padding: 8px 14px; background: none; font-size: 15px; color: var(--encre-douce); cursor: pointer; }
+.m-jour.actif { background: var(--accent-clair); color: var(--accent); font-weight: 700; }
+.m-liste { margin-top: 4px; }
+.m-groupe { margin: 18px 2px 2px; font-size: 14px; font-weight: 600; color: var(--encre-douce); }
+.m-ligne { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-bottom: 1px solid #efe8e0; }
+.m-ligne.cliquable { cursor: pointer; }
+.m-ligne-icone { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; }
+.m-ligne-icone.prise { background: var(--accent-clair); color: var(--accent); }
+.m-ligne-icone.video { background: #f3eee7; color: var(--encre); }
+.m-ligne-texte { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.m-ligne-texte strong { font-size: 15.5px; }
+.m-ligne-texte span { font-size: 13.5px; color: var(--encre-douce); }
+.m-ligne.manque .m-ligne-texte strong { color: #7d877f; }
+.m-statut { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; background: #f1eee9; color: var(--encre-douce); font-size: 13px; font-weight: 600; }
+.m-statut.fait { background: var(--vert-clair); color: var(--vert); }
+.m-statut.maintenant { background: #fff0e0; color: var(--orange); }
+.m-statut.manque { background: #f4f1ec; color: #8b938c; }
+.m-vide { padding: 24px 0; text-align: center; color: var(--encre-douce); }
+
+/* Navigation flottante */
+.m-nav { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 40; display: flex; gap: 4px; padding: 6px; border: 1px solid #fff; border-radius: 999px; background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(12px); box-shadow: 0 8px 30px rgba(30, 45, 34, 0.18); }
+.m-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border: 0; border-radius: 999px; background: none; font-size: 11.5px; color: var(--encre); cursor: pointer; }
+.m-nav button.actif { background: var(--accent-clair); color: var(--accent); font-weight: 700; }
+@media (max-width: 700px) {
+  .p-toast { bottom: 88px; }  /* au-dessus de la navigation */
+}
+
+/* « Mon compte » (téléphone) : une page par-dessus l'accueil, la navigation reste visible. */
+.m-compte { position: fixed; inset: 0; z-index: 30; overflow-y: auto; padding: 46px 16px 112px; background: linear-gradient(#e6f2d4 0, var(--fond) 260px); font-size: 15px; scrollbar-width: none; }
+.m-retour { border: 0; background: none; padding: 4px 0; font-size: 16px; font-weight: 600; color: var(--accent); cursor: pointer; }
+.m-compte-tete { display: grid; justify-items: center; gap: 4px; margin: 6px 0 8px; text-align: center; }
+.m-compte-tete strong { font-size: 21px; margin-top: 6px; }
+.m-compte-tete > span { font-size: 14px; color: var(--encre-douce); }
+.m-avatar.grand { width: 76px; height: 76px; font-size: 26px; }
+.m-code { margin-top: 4px; padding: 4px 12px; border-radius: 999px; background: #fff; font-size: 13px !important; font-weight: 600; letter-spacing: 0.04em; }
+.m-compte-titre { margin: 20px 2px 8px; font-size: 16px; font-weight: 700; }
+.m-compte-carte { background: #fff; border: 1px solid #efe8e0; border-radius: 20px; padding: 4px 16px; }
+.m-compte-ligne { display: grid; gap: 2px; padding: 11px 0; border-bottom: 1px solid #f1ebe4; }
+.m-compte-ligne:last-child { border-bottom: none; }
+.m-compte-ligne span { font-size: 13px; color: var(--encre-douce); }
+.m-compte-ligne strong { font-size: 15px; font-weight: 600; }
+.m-confidentialite { margin-top: 18px; padding: 14px 16px; font-size: 14px; color: var(--encre-douce); background: var(--accent-clair); border-color: #d8e9c8; }
+.m-lien-demo { display: block; margin: 18px auto 0; border: 0; background: none; color: var(--encre-douce); font-size: 14px; text-decoration: underline; cursor: pointer; }

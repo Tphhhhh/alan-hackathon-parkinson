@@ -67,7 +67,7 @@ function chargerSuivi(): Promise<SuiviMains> {
 const arrondi = (v: number) => Math.round(v * 1e5) / 1e5
 
 /** Rejoue la vidéo enregistrée (×2) et suit la main sur chaque image. Les instants sont ceux de la vidéo. */
-async function reperesDeLaVideo(mains: SuiviMains, video: Blob) {
+async function reperesDeLaVideo(mains: SuiviMains, video: Blob, dureeMs: number) {
   const el = document.createElement('video')
   el.muted = true
   el.playsInline = true
@@ -104,7 +104,10 @@ async function reperesDeLaVideo(mains: SuiviMains, video: Blob) {
       }
       el.onended = () => fini()
       el.requestVideoFrameCallback(surImage)
-      el.playbackRate = 2 // le serveur rééchantillonne à 30 images/s : une image sautée est interpolée
+      // Le serveur rééchantillonne à 30 images/s : une image sautée est interpolée.
+      // Vidéo courte (le test s'arrête au 10e tapotement, souvent en 3-5 s) : vitesse normale, sinon un ordinateur
+      // lent ne suit la main que sur 6-13 images/s et on tombe sous le minimum de 30 images (« main mal vue »).
+      el.playbackRate = dureeMs < 8000 ? 1 : 2
       el.play().catch(ko)
     })
     return { images, largeur: el.videoWidth, hauteur: el.videoHeight }
@@ -116,7 +119,7 @@ async function reperesDeLaVideo(mains: SuiviMains, video: Blob) {
 
 async function noterMain(e: EnregistrementMain, contexte: ContexteTest, seance: string): Promise<ResultatServeur> {
   const mains = await chargerSuivi()
-  const { images, largeur, hauteur } = await reperesDeLaVideo(mains, e.video)
+  const { images, largeur, hauteur } = await reperesDeLaVideo(mains, e.video, e.dureeMs)
   if (images.length < 30) return { ok: false, error: 'vidéo trop courte', detection_rate: 0 }
   const rep = await fetch(`${API}/api/score`, {
     method: 'POST',
