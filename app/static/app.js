@@ -297,6 +297,27 @@ function drawCurve(now) {
     cctx.lineTo(xOf(t), H);
     cctx.stroke();
   }
+  // remplissage translucide sous la courbe (par segment, pour ne pas recoller les trous de détection)
+  const segs = [];
+  let cur = [];
+  for (const p of curvePts) {
+    if (p.a == null) {
+      if (cur.length > 1) segs.push(cur);
+      cur = [];
+      continue;
+    }
+    cur.push([xOf(p.t), yOf(p.a)]);
+  }
+  if (cur.length > 1) segs.push(cur);
+  cctx.fillStyle = "rgba(46, 99, 232, 0.10)";
+  for (const seg of segs) {
+    cctx.beginPath();
+    cctx.moveTo(seg[0][0], H);
+    for (const [px, py] of seg) cctx.lineTo(px, py);
+    cctx.lineTo(seg[seg.length - 1][0], H);
+    cctx.closePath();
+    cctx.fill();
+  }
   cctx.strokeStyle = "#2e63e8";
   cctx.lineWidth = 2.5 * r;
   cctx.lineJoin = "round";
