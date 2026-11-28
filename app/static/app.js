@@ -897,6 +897,26 @@ function drawDay() {
     ctx.stroke();
   }
   ctx.setLineDash([]);
+  // moyenne de la journée par main : point de repère horizontal pour situer chaque séance
+  for (const h of PLAN) {
+    const vals = seances.map((s) => s[h]).filter((t) => t?.ok && t.score10 != null).map((t) => t.score10);
+    if (!vals.length) continue;
+    const moy = vals.reduce((a, b) => a + b, 0) / vals.length;
+    ctx.strokeStyle = HAND_COLORS[h];
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = r;
+    ctx.setLineDash([3 * r, 4 * r]);
+    ctx.beginPath();
+    ctx.moveTo(padL, y(moy));
+    ctx.lineTo(W - padR, y(moy));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = HAND_COLORS[h];
+    ctx.textAlign = "left";
+    ctx.font = `600 ${10 * r}px system-ui`;
+    ctx.fillText(`moy. ${fmt(moy, 1)}`, padL + 4 * r, y(moy) - 7 * r);
+  }
   seances.forEach((s, i) => {
     for (const h of PLAN) {
       const t = s[h];
