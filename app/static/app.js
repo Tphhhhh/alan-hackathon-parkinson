@@ -908,6 +908,26 @@ $("clear").addEventListener("click", async () => {
   await fetch("/api/sessions", { method: "DELETE" });
   loadHistory();
 });
+$("copy").addEventListener("click", async () => {
+  const btn = $("copy");
+  if (!seance) return;
+  const t = seance.startedAt ? `${pad2(seance.startedAt.getHours())}:${pad2(seance.startedAt.getMinutes())}` : "";
+  const lines = [`Test de tapotement — séance du ${todayStr()}${t ? ` à ${t}` : ""}`];
+  if (seance.context?.moment) lines.push(`Moment : ${MOMENTS[seance.context.moment]}`);
+  for (const h of PLAN) {
+    const r = seance.results[h];
+    lines.push(!r?.ok
+      ? `${HAND_TITLE[h]} : non mesurée`
+      : `${HAND_TITLE[h]} : ${fmt(r.score10, 1)}/10 (${ZONE_LABELS[zoneOf10(r.score10)]})`);
+  }
+  try {
+    await navigator.clipboard.writeText(lines.join("\n"));
+    btn.textContent = "Résumé copié ✓";
+  } catch {
+    btn.textContent = "Copie impossible";
+  }
+  setTimeout(() => (btn.textContent = "Copier le résumé"), 2000);
+});
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Space" || e.target.matches("input, select")) return;
   e.preventDefault();
