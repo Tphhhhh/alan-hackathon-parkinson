@@ -182,7 +182,8 @@ def api_explain(req: ExplainRequest):
         if r.get("ok") or not g.get(r["hand"], {}).get("ok"):
             g[r["hand"]] = r
     if req.session_id not in seances:
-        raise HTTPException(404, "séance inconnue")
+        connues = ", ".join(sorted(seances)) or "aucune séance enregistrée"
+        raise HTTPException(404, f"séance inconnue : {req.session_id} (connues : {connues})")
     by_time = sorted(seances.items(), key=lambda kv: min(r["timestamp"] for r in kv[1].values()))
     i = [k for k, _ in by_time].index(req.session_id)
     current = sorted(by_time[i][1].values(), key=lambda r: r["timestamp"])
