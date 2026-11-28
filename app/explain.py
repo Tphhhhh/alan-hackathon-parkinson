@@ -55,7 +55,9 @@ def facts(rows, previous):
     # contexte non dict (ligne ancienne corrompue) : ignoré, pas d'AttributeError sur ctx.get
     ctx = next((r.get("context") for r in rows if isinstance(r.get("context"), dict)), None) or {}
     notes = {h: f["note_sur_10"] for h, f in hands.items()}
-    out = {"heure": _hhmm(rows[-1].get("timestamp")) if rows else "", "mains": hands,
+    # heure de la séance = horodatage le plus récent, même si l'appelant ne fournit pas les lignes triées
+    latest = max(rows, key=lambda r: str(r.get("timestamp") or "")) if rows else None
+    out = {"heure": _hhmm(latest.get("timestamp")) if latest else "", "mains": hands,
            "ecart_mains": (round(notes["main droite"] - notes["main gauche"], 1)
                            # droite − gauche, positif = droite meilleure ; note manquante -> pas d'écart
                            if len(hands) == 2 and all(_num(v) for v in notes.values()) else None),
