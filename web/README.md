@@ -20,13 +20,13 @@ Puis ouvrir l'adresse affichée (http://localhost:5173). La caméra fonctionne s
 ## Pour la démo
 
 - Les données restent **dans le navigateur** (localStorage). Ouvrez l'espace patient et l'espace soignant dans **deux onglets** : ils se mettent à jour l'un l'autre.
-- 3 patients d'exemple sont chargés au premier lancement :
-  - **Jeanne Martin** (code `JM4K2P`) : en phase intensive avant son RDV, l'effet de chaque prise s'épuise avant la suivante, 2 alertes.
-  - **Paul Lefèvre** (code `PL9T5R`) : chute signalée hier, phase intensive déclenchée automatiquement.
+- 3 patients d'exemple, 6 mois d'historique :
+  - **Jeanne Martin** (code `JM4K2P`) : la patiente de l'espace patient (ouverte d'office). **Stable et en bonne forme**, notes basses comme celles du vrai modèle sur une personne sans symptôme. Semaine renforcée avant son RDV, aucune alerte.
+  - **Paul Lefèvre** (code `PL9T5R`) : le patient qui **se dégrade** (note au réveil +0,2 point par mois, prise de moins en moins efficace, plus de vidéos « bloqué(e) »), chute signalée hier, 3 alertes.
   - **Marie Dubois** (code `MD7Q3X`) : stable, en entretien.
 - La **barre noire** en haut fait avancer l'heure (+15 min, +1 h, demain 7:00) pour montrer les rappels sans attendre. « Réinitialiser la démo » recharge les données d'exemple.
 
-Scénario conseillé : patiente Jeanne → « J'ai pris mon médicament » → « +1 h » → le rappel arrive → test vidéo → onglet soignant, la vidéo apparaît dans la fiche de Jean → « Rapport d'une page ».
+Scénario conseillé : « Réinitialiser la démo » (7 h) → aperçu téléphone, Jeanne : vidéo du réveil (elle démarre dès que la main est vue) → « +1 h » → « C'est fait » pour le médicament → « +1 h » → vidéo après la prise → espace soignant : molette sur Jeanne (stable), puis sur Paul (dégradation, graphique sur 6 mois).
 
 ## Ce qui est simulé
 
