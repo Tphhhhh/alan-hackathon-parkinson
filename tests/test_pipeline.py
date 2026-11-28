@@ -422,3 +422,33 @@ def test_series_from_frames_marque_not_found_quand_la_main_est_absente():
     assert D[0] == pytest.approx(90.0, abs=0.5) and D[1] == capture.NOT_FOUND
     assert D[2] == capture.NOT_FOUND and D[3] == capture.NOT_FOUND  # mauvaise étiquette
     assert wrists[1] == (capture.NOT_FOUND, capture.NOT_FOUND) and wrists[0][0] > 0
+
+
+def test_out_of_range_signale_les_mesures_hors_plage_entrainement():
+    """out_of_range marque une mesure hors [1 %, 99 %] du jeu d'entraînement, et seulement celles-là."""
+    bundle = score.load_model()
+    features = {name: float(bundle["train_stats"][name]["50%"]) for name in bundle["features"]}
+    assert score.out_of_range(features, bundle) == []  # valeurs médianes : rien à signaler
+    features[bundle["features"][0]] = float(bundle["train_stats"][bundle["features"][0]]["99%"]) * 10
+    features[bundle["features"][1]] = float("nan")
+    flagged = score.out_of_range(features, bundle)
+    assert {f["feature"] for f in flagged} == set(bundle["features"][:2])
+    assert all(set(f) == {"feature", "value", "p1", "p99"} for f in flagged)
+
+
+def test_explain_signale_rythme_lent_et_baisse_d_ouverture():
+    """explain() cite les facteurs qui tirent la note vers le bas, du plus marqué au moins marqué."""
+    lent = score.score_series(score.synthetic(freq=1.2, amp_start=30, amp_end=8, jitter=0.25, pause_s=1.0))
+    assert lent["ok"]
+    facteurs = " | ".join(lent["factors"])
+    assert "Rythme lent" in facteurs and "Ouverture réduite" in facteurs
+    assert "baisse" in facteurs.lower() or "diminue" in facteurs.lower()  # décrément 1re -> 2e moitié
+    assert "Pauses" in facteurs  # arrêt au milieu de la séance
+    # le premier facteur cité est le plus marqué (tri par écart relatif décroissant)
+    ref = score.healthy_reference()
+    freq = lent["readable"]["frequency_median_denoised"]
+    speed = lent["readable"]["speed_median_denoised"]
+    assert freq < 0.65 * ref["freq"] and speed < 0.55 * ref["speed"]
+    assert lent["factors"][0].startswith("Doigts lents")  # écart relatif plus grand que le rythme
+    sain = score.score_series(score.synthetic(freq=3.5, amp_start=55, amp_end=55))
+    assert sain["factors"] == []  # geste de référence : aucun facteur à signaler
