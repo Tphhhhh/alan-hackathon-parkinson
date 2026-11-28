@@ -8,6 +8,7 @@ mesures de Rochester, note LightGBM. Chaque test est ajouté à data/sessions.js
 """
 import argparse
 import json
+import re
 import sys
 import threading
 import urllib.request
@@ -97,11 +98,9 @@ class Context(BaseModel):
     def _heure_valide(cls, v):
         if v is None:
             return v
-        try:
-            h, m = v.split(":")
-            if not (len(h) <= 2 and len(m) == 2 and 0 <= int(h) <= 23 and 0 <= int(m) <= 59):
-                raise ValueError
-        except (ValueError, AttributeError):
+        # regex stricte : int() accepterait « +8:30 » ou «  8:30 », refusés ici
+        m = re.fullmatch(r"(\d{1,2}):(\d{2})", v or "")
+        if not m or not (0 <= int(m.group(1)) <= 23 and 0 <= int(m.group(2)) <= 59):
             raise ValueError(f"last_dose doit être au format « HH:MM » (ex. « 08:30 »), reçu : {v!r}")
         return v
 
