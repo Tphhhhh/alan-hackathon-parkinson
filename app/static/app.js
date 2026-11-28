@@ -917,6 +917,24 @@ function drawDay() {
     ctx.font = `600 ${10 * r}px system-ui`;
     ctx.fillText(`moy. ${fmt(moy, 1)}`, padL + 4 * r, y(moy) - 7 * r);
   }
+  // flèches de tendance entre deux séances consécutives d'une même main, seulement si l'écart est parlant
+  for (const h of PLAN) {
+    let prev = null;
+    seances.forEach((s, i) => {
+      const t = s[h];
+      if (!t?.ok || t.score10 == null) { prev = null; return; }   // trou = pas de flèche à cheval
+      if (prev) {
+        const d = t.score10 - prev.score;
+        if (Math.abs(d) >= DELTA_MIN10) {
+          ctx.fillStyle = d > 0 ? ZONE_COLORS[0] : ZONE_COLORS[4];
+          ctx.textAlign = "center";
+          ctx.font = `700 ${10 * r}px system-ui`;
+          ctx.fillText(d > 0 ? "▲" : "▼", (x(prev.i) + x(i)) / 2, (y(prev.score) + y(t.score10)) / 2 - 8 * r);
+        }
+      }
+      prev = { i, score: t.score10 };
+    });
+  }
   seances.forEach((s, i) => {
     for (const h of PLAN) {
       const t = s[h];
