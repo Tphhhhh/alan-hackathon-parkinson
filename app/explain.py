@@ -156,9 +156,10 @@ def template(d):
     prev = d.get("seance_precedente")
     if prev:
         moves = []
+        prev_notes = prev.get("notes") or {}
         for h, f in hands.items():
-            p = prev["notes"].get(h)
-            if p is None:
+            p = prev_notes.get(h)
+            if not _num(f["note_sur_10"]) or not _num(p):  # note absente/NaN d'un côté : on ne compare pas
                 continue
             delta = f["note_sur_10"] - p
             if abs(delta) >= DELTA_MIN:
