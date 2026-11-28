@@ -21,7 +21,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "model"))
@@ -84,6 +84,26 @@ class Context(BaseModel):
     last_dose: Optional[str] = None        # « HH:MM »
     minutes_since_dose: Optional[int] = None  # envoyé par l'app web
     meal_last_hour: Optional[bool] = None
+
+    @field_validator("last_dose")
+    @classmethod
+    def _heure_valide(cls, v):
+        if v is None:
+            return v
+        try:
+            h, m = v.split(":")
+            if not (len(h) <= 2 and len(m) == 2 and 0 <= int(h) <= 23 and 0 <= int(m) <= 59):
+                raise ValueError
+        except (ValueError, AttributeError):
+            raise ValueError(f"last_dose doit être au format « HH:MM » (ex. « 08:30 »), reçu : {v!r}")
+        return v
+
+    @field_validator("minutes_since_dose")
+    @classmethod
+    def _delai_positif(cls, v):
+        if v is not None and v < 0:
+            raise ValueError(f"minutes_since_dose doit être positif, reçu : {v}")
+        return v
 
 
 class ScoreRequest(BaseModel):
