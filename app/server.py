@@ -115,6 +115,12 @@ def api_score(req: ScoreRequest):
     return result
 
 
+@app.get("/api/health")
+def api_health():
+    """Sonde de santé pour le load balancer / les conteneurs : le serveur répond et le modèle est chargé."""
+    return {"status": "ok", "model_loaded": score.load_model() is not None}
+
+
 @app.get("/api/sessions")
 def api_sessions():
     if not SESSIONS.exists():
