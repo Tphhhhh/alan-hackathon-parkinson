@@ -429,6 +429,9 @@ async function startTest() {
   $("liveRate").textContent = "";
   $("liveRate").className = "rate";
   $("counter").hidden = false;
+  const chip = $("handChip");
+  chip.textContent = HAND_LETTER[hand];
+  chip.style.color = HAND_COLORS[hand];
   testStart = lastTs;
   state = "recording";
   clearInterval(elapsedTimer);
