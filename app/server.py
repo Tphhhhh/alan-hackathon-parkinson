@@ -176,11 +176,15 @@ def api_health():
 
 
 @app.get("/api/sessions")
-def api_sessions(hand: Optional[str] = None, ok: Optional[bool] = None,
-                 limit: Optional[int] = Query(default=None, ge=1)):
-    """Historique complet, filtrable : ?hand=right&ok=true&limit=20 ne renvoie que les 20 derniers tests ok de la droite."""
+def api_sessions(hand: Optional[str] = None, ok: Optional[bool] = None, limit: Optional[int] = None):
+    """Historique complet, filtrable : ?hand=right&ok=true&limit=20 ne renvoie que les 20 derniers tests ok de la droite.
+
+    Pas de Query(default=...) ici : api_session, api_sessions_summary et api_explain appellent cette fonction
+    directement, et un objet Query comme valeur par défaut cassait rows[-limit:] (TypeError)."""
     if hand is not None and hand not in ("left", "right"):
         raise HTTPException(422, f"hand inconnu : {hand!r} (attendu : left | right)")
+    if limit is not None and limit < 1:
+        raise HTTPException(422, f"limit doit valoir au moins 1, reçu : {limit}")
     if not SESSIONS.exists():
         return []
     rows = []
