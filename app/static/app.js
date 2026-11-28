@@ -85,7 +85,18 @@ async function init() {
     video.srcObject = stream;
     await video.play();
   } catch (e) {
-    setHint(`Caméra indisponible : ${e.message}`, "warn");
+    const hint = $("hint");
+    hint.className = "hint warn";
+    hint.textContent = `Caméra indisponible : ${e.message} `;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "link";
+    retry.textContent = "Réessayer";
+    retry.addEventListener("click", () => {
+      hint.textContent = "Nouvelle tentative…";
+      init();
+    });
+    hint.append(retry);
     setEngine("Caméra indisponible", "err");
     return;
   }
