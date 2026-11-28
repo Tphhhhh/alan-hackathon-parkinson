@@ -290,6 +290,16 @@ function drawCurve(now) {
     cctx.stroke();
     cctx.fillText(`${g}°`, 4 * r, yOf(g) - 3 * r);
   }
+  // seuil de détection des tapotements : la courbe qui passe sous cette ligne déclenche un « doigt fermé »
+  cctx.strokeStyle = "rgba(201,42,42,0.55)";
+  cctx.setLineDash([4 * r, 4 * r]);
+  cctx.beginPath();
+  cctx.moveTo(0, yOf(CLOSED_DEG));
+  cctx.lineTo(W, yOf(CLOSED_DEG));
+  cctx.stroke();
+  cctx.setLineDash([]);
+  cctx.fillStyle = "rgba(201,42,42,0.75)";
+  cctx.fillText(`fermé < ${CLOSED_DEG}°`, 30 * r, yOf(CLOSED_DEG) - 3 * r);
   // valeur courante en haut à droite (dernier angle mesuré, même si la courbe est hors fenêtre)
   for (let i = curvePts.length - 1; i >= 0; i--) {
     if (curvePts[i].a == null) continue;
