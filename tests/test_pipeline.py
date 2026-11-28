@@ -310,3 +310,19 @@ def test_api_delete_sessions_vide_tout_l_historique(tmp_path, monkeypatch):
     assert client.get("/api/sessions").json() == []
     assert client.get("/api/sessions/s8").status_code == 404
     assert client.delete("/api/sessions").json() == {"ok": True}  # idempotent même sans fichier
+
+
+def test_api_zones_expose_seuils_libelles_et_texts_pour_la_page():
+    """GET /api/zones : la jauge et la courbe du jour lisent les mêmes seuils que ceux qui notent le serveur."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    r = TestClient(server.app).get("/api/zones")
+    assert r.status_code == 200
+    z = r.json()
+    assert len(z["thresholds"]) == 4 and z["thresholds"] == sorted(z["thresholds"])
+    assert z["labels"] == ["Normal", "Minime", "Léger", "Modéré", "Sévère"]
+    assert len(z["texts"]) == 5 and all(isinstance(t, str) and t for t in z["texts"])
+    # cohérence avec le calcul local : une note sévère tombe dans la dernière zone
+    assert score.zone_of(3.3, z["thresholds"]) == 4
