@@ -86,7 +86,7 @@ class Hand(BaseModel):
 
 class Frame(BaseModel):
     t: float = Field(ge=0, allow_inf_nan=False)  # horodatage en ms : fini et positif (pas de NaN/inf)
-    hands: list[Hand]
+    hands: list[Hand] = Field(max_length=2)  # le détecteur JS est réglé sur numHands: 2, plus est absurde
 
 
 class Context(BaseModel):
