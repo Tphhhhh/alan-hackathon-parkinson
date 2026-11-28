@@ -290,6 +290,16 @@ function drawCurve(now) {
     cctx.stroke();
     cctx.fillText(`${g}°`, 4 * r, yOf(g) - 3 * r);
   }
+  // valeur courante en haut à droite (dernier angle mesuré, même si la courbe est hors fenêtre)
+  for (let i = curvePts.length - 1; i >= 0; i--) {
+    if (curvePts[i].a == null) continue;
+    cctx.fillStyle = "#2e63e8";
+    cctx.textAlign = "right";
+    cctx.font = `700 ${11 * r}px system-ui`;
+    cctx.fillText(`${Math.round(Math.min(curvePts[i].a, 90))}°`, W - 4 * r, 12 * r);
+    cctx.textAlign = "start";
+    break;
+  }
   cctx.strokeStyle = "rgba(46,99,232,0.35)";
   for (const t of tapMarks) {
     cctx.beginPath();
