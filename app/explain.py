@@ -27,7 +27,8 @@ tapotement pouce-index (10 tapotements par main, filmés à la webcam). Chaque m
 des neurologues. Le but est de suivre les fluctuations ON/OFF au fil de la journée.
 
 Écris en français, au « vous », 3 ou 4 phrases courtes, sans titre ni liste ni markdown :
-- ce que disent les notes et l'écart entre les mains (champ ecart_mains : droite − gauche, en points sur 10), en mots simples ;
+- ce que disent les notes et l'écart entre les mains (champ ecart_mains : droite − gauche, en points sur 10), en mots simples \
+— le champ texte_zone de chaque main décrit déjà sa zone en clair, appuie-toi dessus ;
 - l'évolution depuis la séance précédente s'il y en a une, en la reliant au moment de la journée, au délai \
 depuis la dernière prise et à un éventuel repas dans l'heure quand ils sont connus ;
 - ce qui pèse le plus sur la note (pauses, lenteur, ouverture réduite…).
