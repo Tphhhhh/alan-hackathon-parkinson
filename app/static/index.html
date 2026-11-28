@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Test de tapotement des doigts (main droite puis gauche) pour suivre les fluctuations ON/OFF de la maladie de Parkinson — démo webcam, note sur 10 par main.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='11' cy='20' r='6' fill='%232e63e8'/%3E%3Ccircle cx='22' cy='11' r='6' fill='%23ffb703'/%3E%3C/svg%3E">
   <title>Test de tapotement</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -23,7 +25,7 @@
         <div id="hint" class="hint">Autorisez l'accès à la caméra</div>
         <img id="lily" class="lily" src="/static/img/nenuphar/0.webp" alt="" hidden>
         <div id="countdown" class="countdown" hidden></div>
-        <div id="counter" class="counter" hidden><b id="tapCount">0</b><span>/ 10</span><span id="liveRate" class="rate"></span></div>
+        <div id="counter" class="counter" hidden><b id="tapCount">0</b><span>/ 10</span><span id="liveRate" class="rate"></span><span id="elapsed" class="elapsed">0,0 s</span></div>
         <div id="analysing" class="analysing" hidden><span class="spinner"></span>Analyse en cours…</div>
       </div>
       <div class="curve-box">

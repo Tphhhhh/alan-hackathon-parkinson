@@ -133,13 +133,19 @@ def api_score(req: ScoreRequest):
     return result
 
 
+@app.get("/api/health")
+def api_health():
+    """Sonde de santé pour le load balancer / les conteneurs : le serveur répond et le modèle est chargé."""
+    return {"status": "ok", "model_loaded": score.load_model() is not None}
+
+
 @app.get("/api/sessions")
 def api_sessions():
     if not SESSIONS.exists():
         return []
     rows = [json.loads(line) for line in SESSIONS.read_text(encoding="utf-8").splitlines() if line.strip()]
-    thresholds = score.zone_thresholds(score.load_model())
-    bundle = score.load_model()
+    bundle = score.load_model()  # chargé une seule fois : zone_thresholds et equivalent en ont besoin
+    thresholds = score.zone_thresholds(bundle)
     for r in rows:  # tests enregistrés avant l'ajout des zones et de la note sur 10 : on les complète
         if r.get("ok") and r.get("severity") is not None:
             if r.get("zone") is None:

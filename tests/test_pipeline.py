@@ -223,3 +223,25 @@ def test_api_explain_texte_modele_puis_claude_via_la_passerelle(tmp_path, monkey
         assert out["source"] == "modele" and "InternalServerError" in out["error"] and out["text"]
     finally:
         gw.shutdown()
+
+
+def test_synthese_deterministe_et_pause_allonge_la_seance():
+    """Même graine = même signal ; la pause du milieu allonge bien la séance."""
+    args = dict(freq=2.5, amp_start=45, amp_end=40, jitter=0.05, seed=7)
+    a = score.synthetic(pause_s=1.0, **args)
+    b = score.synthetic(pause_s=1.0, **args)
+    c = score.synthetic(**args)
+    assert np.array_equal(a["D_raw"], b["D_raw"]) and a["num_frames"] == b["num_frames"]
+    assert a["duration"] == pytest.approx(a["num_frames"] / 30.0)
+    assert a["duration"] > c["duration"] + 0.9
+
+
+def test_api_health_repond_ok_pour_les_sondes():
+    """GET /api/health : la sonde du load balancer vérifie que le serveur répond et que le modèle est chargé."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    r = TestClient(server.app).get("/api/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok", "model_loaded": True}
