@@ -42,8 +42,11 @@ inventer l'autre."""
 def facts(rows, previous):
     """Résumé compact d'une séance (dernier test de chaque main) et de la séance précédente."""
     def hand_facts(r):
+        factors = r.get("factors")
+        # facteurs non liste (ligne corrompue) : on ne garde que les textes non vides, max 3
+        facteurs = [f for f in factors if isinstance(f, str) and f][:3] if isinstance(factors, list) else []
         return {"note_sur_10": r.get("score10"), "niveau": r.get("zone_label"), "texte_zone": r.get("zone_text"),
-                "facteurs": (r.get("factors") or [])[:3],
+                "facteurs": facteurs,
                 "mesures": r.get("readable"), "avertissements": r.get("warnings") or []}
 
     hands = {HAND[r["hand"]]: hand_facts(r) for r in rows if r.get("ok")}
@@ -102,6 +105,11 @@ def _hhmm(ts):
     return str(ts)[11:16] if ts else ""
 
 
+def _txt(x, default="?"):
+    """x si c'est un texte non vide, sinon default : un libellé de zone corrompu ne fait pas planter .lower()."""
+    return x if isinstance(x, str) and x else default
+
+
 def _fmt(x):
     if not _num(x):  # None, NaN, inf, texte… -> « ? » plutôt qu'un crash ou « nan »
         return "?"
@@ -122,7 +130,7 @@ def template(d):
     hands = d["mains"]
     if not hands:
         return "Aucun test exploitable dans cette séance : refaites le test, main bien visible face à la caméra."
-    parts = [" et ".join(f"{h} {_fmt(f['note_sur_10'])}/10 ({(f['niveau'] or '?').lower()})" for h, f in hands.items())]
+    parts = [" et ".join(f"{h} {_fmt(f['note_sur_10'])}/10 ({_txt(f['niveau']).lower()})" for h, f in hands.items())]
     s = f"Notes de la séance : {parts[0]}."
     if len(hands) == 1:  # comme le demande le prompt Claude : on le dit, sans inventer l'autre main
         s += " Une seule main a un résultat exploitable dans cette séance."
@@ -161,11 +169,12 @@ def template(d):
             s += f" Cette baisse arrive {delai} après la dernière prise : à noter pour le neurologue."
     weak_h, weakest = min(hands.items(),
                           key=lambda kv: kv[1]["note_sur_10"] if _num(kv[1]["note_sur_10"]) else float("inf"))
-    if weakest.get("texte_zone"):  # texte explicatif de la zone (mêmes textes que /api/zones et la page)
-        zt = weakest["texte_zone"]
-        s += f" Pour la {weak_h}, la zone « {(weakest['niveau'] or '?').lower()} » se lit : {zt[0].lower()}{zt[1:]}"
-    if weakest["facteurs"]:
-        f0 = weakest["facteurs"][0]
+    zt = weakest.get("texte_zone")
+    if isinstance(zt, str) and zt.strip():  # texte explicatif de la zone (mêmes textes que /api/zones et la page)
+        s += f" Pour la {weak_h}, la zone « {_txt(weakest.get('niveau')).lower()} » se lit : {zt[0].lower()}{zt[1:]}"
+    facteurs = weakest.get("facteurs") or []
+    if facteurs and isinstance(facteurs[0], str) and facteurs[0]:
+        f0 = facteurs[0]
         s += f" Ce qui pèse le plus : {f0[:1].lower()}{f0[1:]}."
     if any(f["avertissements"] for f in hands.values()):
         s += " Le test a des avertissements : le refaire si possible."
