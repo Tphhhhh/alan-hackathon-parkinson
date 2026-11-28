@@ -163,6 +163,8 @@ def api_score(req: ScoreRequest):
                   timestamp=datetime.now().isoformat(timespec="seconds"))
     _save(result)
     _save_raw(req, result["timestamp"])
+    print(f"POST /api/score -> {result['timestamp']} main={req.hand} ok={result['ok']} "
+          f"note={result.get('score10') if result['ok'] else result.get('error')}", flush=True)
     return result
 
 
