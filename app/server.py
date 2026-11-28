@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -161,7 +161,8 @@ def api_score(req: ScoreRequest):
     result.pop("features", None)
     result.update(session_id=req.session_id, hand=req.hand, source_fps=data["source_fps"], cropped_s=data["cropped_s"],
                   labels_seen=_labels_seen(frames), context=req.context.model_dump() if req.context else None,
-                  timestamp=datetime.now().isoformat(timespec="seconds"))
+                  timestamp=datetime.now().isoformat(timespec="seconds"),
+                  previous=_previous_same_hand(req.session_id, req.hand))  # avant _save : ce test n'y est pas encore
     _save(result)
     _save_raw(req, result["timestamp"])
     print(f"POST /api/score -> {result['timestamp']} main={req.hand} ok={result['ok']} "
@@ -361,6 +362,26 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+def _previous_same_hand(exclude_session, hand):
+    """Dernière note ok de la même main lors d'une séance antérieure (comme previousScore() dans la page) :
+    permet à la réponse de dire si le test progresse ou recule. None si aucun historique."""
+    best = None
+    if SESSIONS.exists():
+        for line in SESSIONS.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if (r.get("session_id") or r.get("timestamp")) == exclude_session:
+                continue
+            if r.get("hand") == hand and r.get("ok") and r.get("score10") is not None:
+                if best is None or r["timestamp"] > best["timestamp"]:
+                    best = r
+    if best is None:
+        return None
+    return {"score10": best["score10"], "zone_label": best.get("zone_label"), "timestamp": best["timestamp"]}
 
 
 def _labels_seen(frames):
