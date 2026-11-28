@@ -474,3 +474,29 @@ def test_api_sessions_ignore_une_ligne_json_corrompue_et_404_liste_les_connues(t
     r = client.get("/api/sessions/inconnue")
     assert r.status_code == 404 and "s10" in r.text and "inconnue" in r.text
     assert client.post("/api/explain", json={"session_id": "inconnue"}).status_code == 404
+
+
+def test_api_score_refuse_tôt_les_payloads_absurdes_422(tmp_path, monkeypatch):
+    """Plafonds de /api/score : moins de 30 images, largeur > 16384 px, 3 mains dans une image ou repère 3D
+    -> 422 de validation avant tout calcul."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+    frames = live_frames(freq=3.0, amp_start=50, amp_end=48)
+    base = {"session_id": "s11", "hand": "right", "width": W, "height": H, "frames": frames, "context": {}}
+
+    r = client.post("/api/score", json={**base, "frames": frames[:29]})
+    assert r.status_code == 422  # min_length=30
+    r = client.post("/api/score", json={**base, "width": 16385})
+    assert r.status_code == 422  # aucune webcam ne dépasse 16384 px
+    trop = [dict(f, hands=f["hands"] * 3) for f in frames]  # 3 mains : le détecteur JS est à numHands 2
+    assert client.post("/api/score", json={**base, "frames": trop}).status_code == 422
+    xyz = [dict(f, hands=[dict(h, points=[p + [0.0] for p in h["points"]]) for h in f["hands"]]) for f in frames]
+    r = client.post("/api/score", json={**base, "frames": xyz})
+    assert r.status_code == 422 and "2 coordonnées" in r.text  # repère [x, y, z] brut
+    # un horodatage NaN est refusé dès la validation du modèle (allow_inf_nan=False)
+    with pytest.raises(Exception):
+        server.Frame(t=float("nan"), hands=[])
