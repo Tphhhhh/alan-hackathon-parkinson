@@ -1,0 +1,52 @@
+{
+  "features": [
+    "wrist_mvmnt_x_median",
+    "aperiodicity_trimmed",
+    "aperiodicity_denoised",
+    "wrist_mvmnt_y_max",
+    "maxFreezeDuration_trimmed",
+    "maxFreezeDuration_denoised",
+    "periodVarianceNorm_trimmed",
+    "periodVarianceNorm_denoised",
+    "frequency_lr_fitness_r2_trimmed",
+    "frequency_lr_slope_trimmed",
+    "amplitude_quartile_range_denoised",
+    "amplitude_median_denoised",
+    "frequency_quartile_range_denoised",
+    "frequency_lr_fitness_r2_denoised",
+    "period_min_denoised",
+    "period_quartile_range_trimmed",
+    "amplitude_max_denoised",
+    "speed_median_trimmed",
+    "speed_min_trimmed",
+    "speed_quartile_range_denoised",
+    "amplitude_decrement_slope_trimmed",
+    "amplitude_decrement_end_to_mean_denoised"
+  ],
+  "cv_metrics": {
+    "mae": 0.5965492979172228,
+    "mse": 0.5765230666312546,
+    "pearsonr": 0.6248059411741527,
+    "spearmanr": 0.6094007179381166,
+    "kendalltau": 0.48637989632960577,
+    "accuracy": 0.50920245398773
+  },
+  "meta": {
+    "source": "github.com/ROC-HCI/finger-tapping-severity@5889255748fe87838428f1cba25481018740f94e",
+    "paper": "Islam et al., npj Digital Medicine 6:156 (2023), doi:10.1038/s41746-023-00905-9",
+    "lgbm_params": {
+      "n_estimators": 611,
+      "learning_rate": 0.01313,
+      "max_depth": 3,
+      "subsample": 0.8,
+      "random_state": 42
+    },
+    "trained_at": "2026-11-28T11:28:40",
+    "versions": {
+      "python": "3.12.9",
+      "lightgbm": "4.7.0",
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.5"
+    }
+  }
+}

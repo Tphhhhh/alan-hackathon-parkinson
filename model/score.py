@@ -1,0 +1,223 @@
+"""Note de sévérité du finger tapping (0 à 4, item 3.4 du MDS-UPDRS) à partir d'une vidéo.
+
+Chaîne : MediaPipe Tasks (capture.py) → mesures de Rochester (rochester/feature_extraction.py, inchangé)
+→ modèle LightGBM régénéré par train.py.
+
+    python model/score.py video.mp4 --hand left
+    python model/score.py video.webm --hand right --json resultat.json --annotate controle.mp4
+    python model/score.py --selftest          # signaux synthétiques, sans vidéo
+
+La note n'est pas un diagnostic : erreur moyenne de 0,6 point en validation croisée (cf. train.py).
+Pour le suivi ON/OFF, comparer les mesures d'un même patient entre elles plutôt que la note seule.
+"""
+import argparse
+import contextlib
+import io
+import json
+import sys
+import warnings
+from functools import lru_cache
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import capture  # noqa: E402
+
+MODEL_PATH = HERE / "artifacts" / "severity_model.joblib"
+SEVERITY_LABELS = {0: "normal", 1: "très léger", 2: "léger", 3: "modéré", 4: "sévère"}
+MIN_DETECTION_RATE = 0.5   # part minimale d'images où la main est vue
+MIN_TAPS = 5               # le protocole en demande 10 ; en dessous de 5 les statistiques n'ont plus de sens
+
+# Mesures lisibles par un humain, reprises telles quelles des sorties de Rochester
+READABLE = {
+    "num_peaks_denoised": ("tapotements détectés", "", 0),
+    "frequency_median_denoised": ("fréquence médiane", "tap/s", 2),
+    "amplitude_median_denoised": ("amplitude médiane", "°", 1),
+    "speed_median_denoised": ("vitesse médiane", "°/s", 0),
+    "amplitude_decrement_last_to_first_half_denoised": ("baisse d'amplitude 1re → 2e moitié", "°", 1),
+    "numInterruptions_denoised": ("interruptions", "", 0),
+    "maxFreezeDuration_denoised": ("plus long arrêt", "s", 2),
+}
+
+
+@lru_cache(maxsize=1)
+def _rochester():
+    """Importe le module amont (il importe mediapipe au chargement, d'où le préchargement de libGLESv2)."""
+    capture._import_mediapipe()
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        from rochester import feature_extraction
+    return feature_extraction
+
+
+@lru_cache(maxsize=1)
+def load_model():
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(f"{MODEL_PATH} introuvable : lancer d'abord python model/train.py")
+    return joblib.load(MODEL_PATH)
+
+
+def compute_features(data):
+    """Appelle get_final_features() de Rochester ; lève ValueError si le signal est inexploitable."""
+    fe = _rochester()
+    try:
+        with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+            warnings.simplefilter("ignore")
+            return fe.get_final_features(data)
+    except (IndexError, AssertionError, ValueError, ZeroDivisionError) as exc:
+        raise ValueError(f"signal inexploitable ({type(exc).__name__}: {exc})") from exc
+
+
+def out_of_range(features, bundle, low="1%", high="99%"):
+    """Mesures du modèle hors de la plage [1 %, 99 %] du jeu d'entraînement."""
+    flagged = []
+    for name in bundle["features"]:
+        s = bundle["train_stats"][name]
+        v = features[name]
+        if not np.isfinite(v) or v < s[low] or v > s[high]:
+            flagged.append({"feature": name, "value": float(v), "p1": s[low], "p99": s[high]})
+    return flagged
+
+
+def score_series(data):
+    """Note une série déjà extraite : dict D_raw, W_raw, num_frames, duration (format Rochester).
+
+    Point d'entrée réutilisable par un backend qui reçoit les repères calculés dans le navigateur.
+    """
+    bundle = load_model()
+    D = np.asarray(data["D_raw"], dtype=float)
+    detection_rate = float(np.mean(D != capture.NOT_FOUND)) if len(D) else 0.0
+    result = {"detection_rate": round(detection_rate, 3), "num_frames": int(data["num_frames"]),
+              "duration_s": round(float(data["duration"]), 2), "warnings": []}
+
+    if detection_rate < MIN_DETECTION_RATE:
+        result.update(ok=False, error=f"main visible sur {detection_rate:.0%} des images seulement "
+                                      f"(minimum {MIN_DETECTION_RATE:.0%})")
+        return result
+    try:
+        features = compute_features(data)
+    except ValueError as exc:
+        result.update(ok=False, error=str(exc))
+        return result
+
+    taps = int(features["num_peaks_denoised"])
+    if taps < MIN_TAPS:
+        result.update(ok=False, error=f"{taps} tapotements détectés, il en faut au moins {MIN_TAPS}")
+        return result
+
+    X = pd.DataFrame([[features[f] for f in bundle["features"]]], columns=bundle["features"])
+    raw = float(bundle["pipeline"].predict(X)[0])
+    severity = float(np.clip(raw, 0, 4))
+    flagged = out_of_range(features, bundle)
+    if flagged:
+        result["warnings"].append(f"{len(flagged)} mesure(s) hors de la plage des vidéos d'entraînement : "
+                                  + ", ".join(f["feature"] for f in flagged))
+    if taps < 8:
+        result["warnings"].append(f"seulement {taps} tapotements détectés (10 attendus)")
+
+    result.update(
+        ok=True,
+        severity=round(severity, 2),
+        severity_class=int(round(severity)),
+        severity_label=SEVERITY_LABELS[int(round(severity))],
+        readable={key: round(float(features[key]), dec) for key, (_, _, dec) in READABLE.items()},
+        out_of_range=flagged,
+        features={k: (float(v) if np.isscalar(v) else v) for k, v in features.items()},
+    )
+    return result
+
+
+def score_video(path, hand, mirrored=False, annotate=None):
+    tracked = capture.track_video(path, annotate=annotate)
+    result = score_series(capture.rochester_input(tracked, hand, mirrored))
+    result.update(video=str(path), hand=hand, mirrored=mirrored, fps=round(tracked["num_frames"] /
+                  tracked["duration"], 1), labels_seen=capture.label_counts(tracked))
+    wanted = capture.target_label(hand, mirrored)
+    other = "Left" if wanted == "Right" else "Right"
+    if result["labels_seen"][other] > 2 * max(result["labels_seen"][wanted], 1):
+        result["warnings"].append(
+            f"MediaPipe voit surtout l'autre main : vérifier --hand, ou ajouter --mirrored si la vidéo est en miroir")
+    return result
+
+
+def print_report(r):
+    if not r.get("ok"):
+        print(f"Vidéo inexploitable : {r.get('error')}")
+    else:
+        print(f"Note de sévérité : {r['severity']:.2f} / 4  →  {r['severity_class']} ({r['severity_label']})")
+        for key, (label, unit, _) in READABLE.items():
+            print(f"  {label:38s} {r['readable'][key]} {unit}".rstrip())
+    print(f"  main détectée sur {r['detection_rate']:.0%} de {r['num_frames']} images ({r['duration_s']} s)")
+    for w in r.get("warnings", []):
+        print(f"  ⚠ {w}")
+
+
+# ----------------------------------------------------------------------------------------- auto-test
+def synthetic(freq, amp_start, amp_end, jitter=0.0, pause_s=0.0, taps=10, fps=30.0, seed=0):
+    """Série d'angles synthétique : `taps` ouvertures-fermetures, amplitude qui passe de amp_start à amp_end."""
+    rng = np.random.default_rng(seed)
+    D, W = [capture.NOT_FOUND] * 15, [(capture.NOT_FOUND, capture.NOT_FOUND)] * 15  # main pas encore en place
+    for k in range(taps):
+        period = (1 / freq) * (1 + rng.normal(0, jitter))
+        n = max(int(period * fps), 3)
+        amp = amp_start + (amp_end - amp_start) * k / max(taps - 1, 1)
+        phase = np.linspace(0, 2 * np.pi, n, endpoint=False)
+        D += list(2 + amp * (0.5 - 0.5 * np.cos(phase)) + rng.normal(0, 0.8, n))
+        if pause_s and k == taps // 2:
+            D += list(2 + rng.normal(0, 0.5, int(pause_s * fps)))
+    D += [2.0] * 5
+    W += [(8 + rng.normal(0, 0.01), 6 + rng.normal(0, 0.01)) for _ in range(len(D) - len(W))]
+    D += [capture.NOT_FOUND] * 15
+    W += [(capture.NOT_FOUND, capture.NOT_FOUND)] * 15
+    return {"D_raw": np.asarray(D), "W_raw": W, "num_frames": len(D), "duration": len(D) / fps}
+
+
+def selftest():
+    cases = {
+        "rapide, ample, régulier": synthetic(freq=3.5, amp_start=55, amp_end=55),
+        "un peu plus lent": synthetic(freq=2.5, amp_start=45, amp_end=40, jitter=0.05),
+        "lent, amplitude qui chute": synthetic(freq=1.5, amp_start=40, amp_end=15, jitter=0.15),
+        "lent, chute et arrêt": synthetic(freq=1.2, amp_start=30, amp_end=8, jitter=0.25, pause_s=1.0),
+    }
+    print("Auto-test sur signaux synthétiques (pas de vidéo, pas de MediaPipe)\n")
+    scores = []
+    for name, data in cases.items():
+        r = score_series(data)
+        scores.append(r.get("severity", np.nan))
+        print(f"— {name}")
+        print_report(r)
+        print()
+    ok = all(np.isfinite(scores)) and all(a <= b + 0.1 for a, b in zip(scores, scores[1:]))
+    print("Ordre des notes cohérent" if ok else "⚠ Ordre des notes incohérent : vérifier la chaîne")
+    return 0 if ok else 1
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("video", nargs="?", help="vidéo d'un finger tapping (une seule main)")
+    ap.add_argument("--hand", choices=["left", "right"], help="main qui tapote")
+    ap.add_argument("--mirrored", action="store_true", help="la vidéo est en miroir (selfie retourné)")
+    ap.add_argument("--json", type=Path, help="écrit le résultat complet dans ce fichier")
+    ap.add_argument("--annotate", type=Path, help="écrit une vidéo de contrôle avec les repères")
+    ap.add_argument("--selftest", action="store_true", help="teste la chaîne sur des signaux synthétiques")
+    args = ap.parse_args()
+
+    if args.selftest:
+        return selftest()
+    if not args.video or not args.hand:
+        ap.error("préciser une vidéo et --hand left|right (ou --selftest)")
+
+    result = score_video(args.video, args.hand, args.mirrored, args.annotate)
+    print_report(result)
+    if args.json:
+        args.json.write_text(json.dumps(result, indent=2, ensure_ascii=False, default=float), encoding="utf-8")
+        print(f"Résultat complet : {args.json}")
+    return 0 if result.get("ok") else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
