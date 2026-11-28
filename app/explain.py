@@ -106,8 +106,8 @@ def template(d):
             delta = f["note_sur_10"] - p
             if abs(delta) >= DELTA_MIN:
                 moves.append(f"{h} {'en hausse' if delta > 0 else 'en baisse'} de {_fmt(abs(delta))} point{'s' if abs(delta) >= 2 else ''}")
-        when = f" depuis {prev['heure']}" if prev.get("heure") else ""
-        s += f" Par rapport à la séance de {prev['heure']} : {', '.join(moves)}." if moves else f" Stable{when}."
+        prev_label = f"séance de {prev['heure']}" if prev.get("heure") else "séance précédente"
+        s += f" Par rapport à la {prev_label} : {', '.join(moves)}." if moves else f" Stable depuis la {prev_label}."
         if any("baisse" in m for m in moves) and d.get("minutes_depuis_la_prise") is not None:
             s += f" Cette baisse arrive {d['minutes_depuis_la_prise']} min après la dernière prise : à noter pour le neurologue."
     weakest = min(hands.values(), key=lambda f: f["note_sur_10"])
