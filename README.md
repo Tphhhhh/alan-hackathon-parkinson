@@ -67,6 +67,18 @@ Le navigateur ne calcule rien de définitif : le serveur refait tout le calcul a
 .venv/bin/python model/score.py ma_video.mp4 --hand right
 ```
 
+## API de la démo
+
+| Route | Rôle |
+|---|---|
+| `POST /api/score` | note un test (repères MediaPipe + contexte) et l'ajoute à `data/sessions.jsonl` |
+| `POST /api/explain` | lecture de la séance en langage simple (Claude, ou texte modèle sans clé) |
+| `GET /api/sessions` | tout l'historique (les tests anciens sont complétés zone/note à la lecture) |
+| `GET /api/sessions/{id}` | une seule séance, `404` si inconnue |
+| `DELETE /api/sessions` | efface tout l'historique (bouton « Effacer » de la page) |
+| `GET /api/zones` | seuils, libellés et textes des verdicts, pour la jauge et la courbe du jour |
+| `GET /api/health` | sonde de santé (load balancer + `HEALTHCHECK` du conteneur) |
+
 ## Vérifier
 
 ```bash
