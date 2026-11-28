@@ -200,6 +200,24 @@ def api_sessions():
     return rows
 
 
+@app.get("/api/sessions/summary")
+def api_sessions_summary():
+    """Une ligne par séance (les deux mains agrégées, pire zone comprise) : tableau de bord sans tout parser côté page.
+    Déclaré AVANT /api/sessions/{session_id} : sinon FastAPI lirait « summary » comme un id de séance."""
+    seances = {}
+    for r in api_sessions():  # même règle que groupSeances() dans la page : un test ok remplace un échec
+        key = r.get("session_id") or r["timestamp"]
+        g = seances.setdefault(key, {"id": key, "timestamp": r["timestamp"], "context": r.get("context"), "hands": {}})
+        if r["hand"] in ("left", "right") and (r.get("ok") or not g["hands"].get(r["hand"], {}).get("ok")):
+            g["hands"][r["hand"]] = {k: r.get(k) for k in ("ok", "score10", "zone", "zone_label", "severity")}
+    out = []
+    for g in seances.values():
+        zones = [h["zone"] for h in g["hands"].values() if h.get("ok") and h.get("zone") is not None]
+        g["worst_zone"] = max(zones) if zones else None  # zone la plus atteinte de la séance
+        out.append(g)
+    return sorted(out, key=lambda g: g["timestamp"])
+
+
 @app.get("/api/sessions/{session_id}")
 def api_session(session_id: str):
     """Uniquement les tests d'une séance (main droite + main gauche), pour recharger une séance sans tout relire."""
