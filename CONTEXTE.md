@@ -88,6 +88,16 @@ L'écart entre les deux scores mesure la réponse à la dose ; on le compare sem
 - s'il y a eu un repas dans l'heure précédente (oui/non) ;
 - le moment de la séance dans la journée (au réveil avant la prise, au pic d'effet, en fin de dose, au second pic, à la demande) et le délai en minutes depuis la prise : la démo les saisit pour relier chaque score à la prise, comme le recommande l'étude de Rochester (comparer des mesures prises au même délai après la dernière dose).
 
+Correspondance avec les 4 vidéos du protocole intensif (plus la vidéo à la demande) :
+
+| Vidéo du protocole | Moment saisi dans l'app |
+|---|---|
+| 1. au réveil, avant la 1re prise | `off_matin` |
+| 2. 1 h à 1 h 30 après la 1re prise | `pic_on` |
+| 3. juste avant la prise de l'après-midi | `fin_de_dose` |
+| 4. 1 h à 1 h 30 après cette prise | `pic_on_2` |
+| vidéo à la demande (patient bloqué) | `demande` |
+
 ### Quand lancer une phase intensive
 
 - Toujours : dans les 7 à 10 jours avant chaque rendez-vous chez le neurologue
