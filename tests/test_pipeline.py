@@ -744,3 +744,22 @@ def test_api_score_mirrored_et_labels_seen(tmp_path, monkeypatch):
     n_visible = sum(1 for f in live_frames(freq=3.0, amp_start=50, amp_end=48, label="Left") if f["hands"])
     assert res["labels_seen"] == {"Left": n_visible, "Right": 0}
     assert capture.HANDEDNESS_MIN_SCORE == 0.9
+
+
+def test_api_stats_summary_et_explain_sur_historique_vide(tmp_path, monkeypatch):
+    """Historique vide (fichier absent) : /api/stats renvoie des totaux à 0 et des notes à None (pas de
+    crash sur une moyenne vide), /api/sessions/summary renvoie [], /api/explain renvoie 404 propre."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+    assert not (tmp_path / "sessions.jsonl").exists()
+
+    st = client.get("/api/stats").json()
+    assert st == {"tests_total": 0, "tests_ok": 0, "seances": 0,
+                  "score10_moyenne": None, "score10_min": None, "score10_max": None, "zones": {}}
+    assert client.get("/api/sessions/summary").json() == []
+    r = client.post("/api/explain", json={"session_id": "s1"})
+    assert r.status_code == 404 and "aucune séance enregistrée" in r.text
