@@ -159,6 +159,15 @@ def api_sessions():
     return rows
 
 
+@app.get("/api/sessions/{session_id}")
+def api_session(session_id: str):
+    """Uniquement les tests d'une séance (main droite + main gauche), pour recharger une séance sans tout relire."""
+    rows = [r for r in api_sessions() if (r.get("session_id") or r["timestamp"]) == session_id]
+    if not rows:
+        raise HTTPException(404, f"séance inconnue : {session_id}")
+    return rows
+
+
 class ExplainRequest(BaseModel):
     session_id: str = Field(max_length=64)
 
