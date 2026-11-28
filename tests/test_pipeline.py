@@ -681,3 +681,37 @@ def test_api_ask_refuse_proprement_sans_cle_puis_chioche_la_passerelle(tmp_path,
         assert seen["body"]["messages"][0]["content"] == "Dis bonjour" and seen["body"]["model"] == "claude-sonnet"
     finally:
         gw.shutdown()
+
+
+def test_api_score_champ_previous_derniere_note_ok_de_la_meme_main(tmp_path, monkeypatch):
+    """La réponse de /api/score porte « previous » : dernière note ok de la même main lors d'une séance
+    ANTÉRIEURE (None sinon) — la page s'en sert pour dire si le test progresse ou recule."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+
+    def post(sid, hand, label):
+        body = {"session_id": sid, "hand": hand, "width": W, "height": H,
+                "frames": live_frames(freq=3.0, amp_start=50, amp_end=48, label=label), "context": {}}
+        r = client.post("/api/score", json=body)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    r1 = post("s1", "right", "Right")
+    assert r1["previous"] is None                      # aucun historique
+    r2 = post("s2", "right", "Right")
+    assert r2["previous"]["score10"] == r1["score10"]  # même main, séance antérieure
+    assert r2["previous"]["timestamp"] == r1["timestamp"]
+    # un test refusé (ok=False) ne devient jamais « previous » : s3 left avec mauvaise étiquette
+    bad = post("s3", "left", "Right")
+    assert bad["ok"] is False
+    r3 = post("s4", "left", "Left")
+    assert r3["previous"] is None                      # le test refusé de s3 est ignoré
+    r4 = post("s5", "left", "Left")
+    assert r4["previous"]["score10"] == r3["score10"]  # main gauche : s4 retenu cette fois
+    # la séance en cours est exclue : re-tester dans s2 ne renvoie pas son propre résultat
+    r5 = post("s2", "right", "Right")
+    assert r5["previous"]["score10"] == r1["score10"]  # retombe sur s1, pas sur s2
