@@ -157,7 +157,14 @@ def api_health():
 def api_sessions():
     if not SESSIONS.exists():
         return []
-    rows = [json.loads(line) for line in SESSIONS.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = []
+    for n, line in enumerate(SESSIONS.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            print(f"ligne {n} corrompue dans {SESSIONS.name}, ignorée", flush=True)  # ex. écriture interrompue
     bundle = score.load_model()  # chargé une seule fois : zone_thresholds et equivalent en ont besoin
     thresholds = score.zone_thresholds(bundle)
     for r in rows:  # tests enregistrés avant l'ajout des zones et de la note sur 10 : on les complète
