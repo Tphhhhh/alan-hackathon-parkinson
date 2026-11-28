@@ -522,3 +522,21 @@ def test_crop_idle_rogne_aussi_apres_le_dernier_tapotement_et_trou_non_interpole
     hands2 = [[(h["label"], h["score"], [tuple(p) for p in h["points"]]) for h in f["hands"]] for f in frames2]
     data2 = capture.rochester_input_from_live(hands2, [f["t"] for f in frames2], W, H, "right")
     assert (data2["D_raw"] == capture.NOT_FOUND).sum() >= 10  # ~0,5 s de -1 au lieu d'une interpolation
+
+
+def test_equivalent_borne_aux_reperes_et_zone_pile_sur_le_seuil_dessus():
+    """equivalent() est bornée à [0, 4] même hors des repères neurologues ; une note pile sur un seuil tombe
+    dans la zone du dessus ; score10 décroît de 10 à 0 ; sans repères (vieux modèle), on retombe sur l'arrondi."""
+    bundle = score.load_model()
+    med = [bundle["cv_by_rating"][k]["median"] for k in range(5)]
+    assert score.equivalent(-5.0, bundle) == 0.0 and score.equivalent(99.0, bundle) == 4.0
+    assert score.equivalent(med[0], bundle) == 0.0 and score.equivalent(med[-1], bundle) == 4.0
+    th = score.zone_thresholds(bundle)
+    for i, s in enumerate(th):
+        assert score.zone_of(s, th) == i + 1            # pile sur le seuil -> zone au-dessus
+        assert score.zone_of(s - 1e-6, th) == i
+    assert [score.score10(e) for e in (0.0, 1.0, 2.0, 3.0, 4.0)] == [10.0, 7.5, 5.0, 2.5, 0.0]
+    s10 = [score.score10(score.equivalent(e, bundle)) for e in np.linspace(0, 4, 41)]
+    assert all(a >= b for a, b in zip(s10, s10[1:]))     # monotone décroissante, jamais de surprise à l'affichage
+    # ancien modèle sans repères de validation croisée : equivalent = indice borné, seuils = arrondi classique
+    assert score.equivalent(2.7, {}) == 2.7 and score.zone_thresholds({}) == [0.5, 1.5, 2.5, 3.5]
