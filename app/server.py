@@ -281,9 +281,10 @@ def api_explain(req: ExplainRequest):
 
 
 @app.get("/api/stats")
-def api_stats():
-    """Chiffres d'ensemble sur l'historique (tests, séances, moyenne/min/max de la note, répartition par zone)."""
-    all_rows = api_sessions()
+def api_stats(hand: Optional[str] = None):
+    """Chiffres d'ensemble sur l'historique (tests, séances, moyenne/min/max de la note, répartition par zone).
+    ?hand=left|right ne compte que cette main (la validation 422 vient de api_sessions, appelé avec hand)."""
+    all_rows = api_sessions(hand=hand)  # lève déjà 422 si hand est inconnu
     ok_rows = [r for r in all_rows if r.get("ok") and r.get("score10") is not None]
     notes = [r["score10"] for r in ok_rows]
     zones = {}
@@ -291,6 +292,7 @@ def api_stats():
         if r.get("zone") is not None:
             zones[r["zone"]] = zones.get(r["zone"], 0) + 1
     return {
+        "hand": hand,  # None = toutes les mains confondues
         "tests_total": len(all_rows),
         "tests_ok": len(ok_rows),
         "seances": len({(r.get("session_id") or r["timestamp"]) for r in all_rows}),
