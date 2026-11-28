@@ -17,7 +17,8 @@ WORKDIR /app
 # Dépendances d'exécution seulement : pas les outils de test ni de réentraînement
 COPY requirements.txt .
 RUN grep -v -E '^(shap-hypetune|setuptools|pytest|httpx)' requirements.txt > requirements-run.txt \
- && pip install -r requirements-run.txt
+ && pip install -r requirements-run.txt \
+ && rm requirements-run.txt
 
 COPY . .
 
