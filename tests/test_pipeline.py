@@ -587,3 +587,34 @@ def test_api_stats_agrege_l_historique(tmp_path, monkeypatch):
     assert st["score10_moyenne"] == round(sum(notes) / len(notes), 2)
     assert st["score10_min"] == min(notes) and st["score10_max"] == max(notes)
     assert sum(st["zones"].values()) == 3 and all(label in score.ZONE_LABELS for label in st["zones"])
+
+
+def test_api_sessions_summary_et_delete_d_une_seule_seance(tmp_path, monkeypatch):
+    """GET /api/sessions/summary : une ligne par séance, les deux mains agrégées, pire zone comprise ;
+    DELETE /api/sessions/{id} ne supprime que cette séance (ligne corrompue conservée), 404 listant les connues."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    path = tmp_path / "sessions.jsonl"
+    monkeypatch.setattr(server, "SESSIONS", path)
+    client = TestClient(server.app)
+    for sid, hand, label in (("s1", "right", "Right"), ("s1", "left", "Left"), ("s2", "right", "Right")):
+        body = {"session_id": sid, "hand": hand, "width": W, "height": H,
+                "frames": live_frames(freq=3.0, amp_start=50, amp_end=48, label=label), "context": {}}
+        assert client.post("/api/score", json=body).json()["ok"]
+
+    summ = client.get("/api/sessions/summary").json()
+    assert [s["id"] for s in summ] == ["s1", "s2"]
+    assert set(summ[0]["hands"]) == {"right", "left"}
+    assert summ[0]["worst_zone"] == max(h["zone"] for h in summ[0]["hands"].values())
+    assert set(summ[1]["hands"]) == {"right"}
+
+    with path.open("a", encoding="utf-8") as f:
+        f.write('{"session_id": "tronquee"')  # écriture interrompue : conservée telle quelle au DELETE
+    r = client.delete("/api/sessions/s1")
+    assert r.status_code == 200 and r.json()["tests_supprimes"] == 2
+    assert [s["id"] for s in client.get("/api/sessions/summary").json()] == ["s2"]
+    assert "tronquee" in path.read_text(encoding="utf-8")
+    r = client.delete("/api/sessions/s1")
+    assert r.status_code == 404 and "s2" in r.text and "s1" in r.text
