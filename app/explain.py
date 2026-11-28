@@ -97,6 +97,11 @@ def template(d):
         return "Aucun test exploitable dans cette séance : refaites le test, main bien visible face à la caméra."
     parts = [" et ".join(f"{h} {_fmt(f['note_sur_10'])}/10 ({(f['niveau'] or '?').lower()})" for h, f in hands.items())]
     s = f"Notes de la séance : {parts[0]}."
+    if d.get("moment"):  # même contexte que celui demandé au prompt Claude (moment, délai depuis la prise)
+        s += f" Moment de la journée : {d['moment']}"
+        if d.get("minutes_depuis_la_prise") is not None:
+            s += f", {d['minutes_depuis_la_prise']} min après la dernière prise"
+        s += "."
     if len(hands) == 2:
         (h1, f1), (h2, f2) = hands.items()
         gap = f1["note_sur_10"] - f2["note_sur_10"]
