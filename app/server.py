@@ -181,9 +181,11 @@ def api_sessions():
 @app.get("/api/sessions/{session_id}")
 def api_session(session_id: str):
     """Uniquement les tests d'une séance (main droite + main gauche), pour recharger une séance sans tout relire."""
-    rows = [r for r in api_sessions() if (r.get("session_id") or r["timestamp"]) == session_id]
+    all_rows = api_sessions()
+    rows = [r for r in all_rows if (r.get("session_id") or r["timestamp"]) == session_id]
     if not rows:
-        raise HTTPException(404, f"séance inconnue : {session_id}")
+        connus = ", ".join(sorted({(r.get("session_id") or r["timestamp"]) for r in all_rows})) or "aucune séance enregistrée"
+        raise HTTPException(404, f"séance inconnue : {session_id} (connues : {connus})")
     return rows
 
 
