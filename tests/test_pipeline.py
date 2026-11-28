@@ -500,3 +500,25 @@ def test_api_score_refuse_tôt_les_payloads_absurdes_422(tmp_path, monkeypatch):
     # un horodatage NaN est refusé dès la validation du modèle (allow_inf_nan=False)
     with pytest.raises(Exception):
         server.Frame(t=float("nan"), hands=[])
+def test_crop_idle_rogne_aussi_apres_le_dernier_tapotement_et_trou_non_interpole():
+    """Le temps immobile APRÈS le dernier tapotement est rogné comme celui d'avant (sinon : faux « long arrêt ») ;
+    un trou de plus de 0,12 s entre deux images valides n'est jamais interpolé : -1, comme une main absente."""
+    frames = live_frames(freq=3.5, amp_start=50, amp_end=48)
+    first = next(i for i, f in enumerate(frames) if f["hands"])
+    # 4 s de main visible mais immobile (doigts fermés) après la fin du geste, comme en direct
+    idle = [{"t": frames[-1]["t"] + (k + 1) * 33.3, "hands": frames[first]["hands"]} for k in range(120)]
+    frames = frames + idle
+    hands = [[(h["label"], h["score"], [tuple(p) for p in h["points"]]) for h in f["hands"]] for f in frames]
+    data = capture.rochester_input_from_live(hands, [f["t"] for f in frames], W, H, "right")
+    assert data["cropped_s"][1] >= 2.5  # ~4 s rognées à la fin, pas comptées dans la séance
+    res = score.score_series(data)
+    assert res["ok"] and res["readable"]["maxFreezeDuration_denoised"] < 1.0
+
+    # trou de 0,5 s au milieu de la séance (perte de suivi caméra) : aucune valeur inventée à travers
+    frames2 = live_frames(freq=3.0, amp_start=50, amp_end=48)
+    gap = next(i for i, f in enumerate(frames2) if f["hands"]) + 20
+    for f in frames2[gap:]:
+        f["t"] += 500.0
+    hands2 = [[(h["label"], h["score"], [tuple(p) for p in h["points"]]) for h in f["hands"]] for f in frames2]
+    data2 = capture.rochester_input_from_live(hands2, [f["t"] for f in frames2], W, H, "right")
+    assert (data2["D_raw"] == capture.NOT_FOUND).sum() >= 10  # ~0,5 s de -1 au lieu d'une interpolation
