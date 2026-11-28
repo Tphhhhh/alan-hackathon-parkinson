@@ -326,6 +326,34 @@ def test_api_zones_expose_seuils_libelles_et_texts_pour_la_page():
     assert len(z["texts"]) == 5 and all(isinstance(t, str) and t for t in z["texts"])
     # cohérence avec le calcul local : une note sévère tombe dans la dernière zone
     assert score.zone_of(3.3, z["thresholds"]) == 4
+
+
+def test_api_sessions_complete_les_vieilles_seances_sans_zone_ni_note(tmp_path, monkeypatch):
+    """GET /api/sessions : les tests enregistrés avant l'ajout des zones et de la note sur 10 sont complétés à la lecture."""
+    import json
+    from fastapi.testclient import TestClient
+
+    import server
+
+    path = tmp_path / "sessions.jsonl"
+    monkeypatch.setattr(server, "SESSIONS", path)
+    client = TestClient(server.app)
+    body = {"session_id": "s6", "hand": "right", "width": W, "height": H,
+            "frames": live_frames(freq=3.0, amp_start=50, amp_end=48), "context": {}}
+    assert client.post("/api/score", json=body).json()["ok"]
+    # on simule une vieille ligne : zone, libellé, note sur 10 et équivalent absents
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert rows and "zone" in rows[0]
+    for r in rows:
+        for key in ("zone", "zone_label", "score10", "equivalent"):
+            r.pop(key, None)
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    out = client.get("/api/sessions").json()
+    assert len(out) == 1
+    r = out[0]
+    assert r["zone"] == score.zone_of(r["severity"], score.zone_thresholds(score.load_model()))
+    assert r["zone_label"] == score.ZONE_LABELS[r["zone"]]
+    assert r["score10"] == score.score10(r["equivalent"])
 def test_explain_facts_signe_ecart_mains_et_template():
     """facts() signe ecart_mains droite−gauche même si la ligne gauche arrive avant ; template() lit l'asymétrie."""
     import explain
