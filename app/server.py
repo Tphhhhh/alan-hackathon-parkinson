@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -176,7 +176,11 @@ def api_health():
 
 
 @app.get("/api/sessions")
-def api_sessions():
+def api_sessions(hand: Optional[str] = None, ok: Optional[bool] = None,
+                 limit: Optional[int] = Query(default=None, ge=1)):
+    """Historique complet, filtrable : ?hand=right&ok=true&limit=20 ne renvoie que les 20 derniers tests ok de la droite."""
+    if hand is not None and hand not in ("left", "right"):
+        raise HTTPException(422, f"hand inconnu : {hand!r} (attendu : left | right)")
     if not SESSIONS.exists():
         return []
     rows = []
@@ -197,6 +201,12 @@ def api_sessions():
             if r.get("score10") is None:
                 r["equivalent"] = round(score.equivalent(r["severity"], bundle), 2)
                 r["score10"] = score.score10(r["equivalent"])
+    if hand is not None:
+        rows = [r for r in rows if r.get("hand") == hand]
+    if ok is not None:
+        rows = [r for r in rows if bool(r.get("ok")) == ok]
+    if limit is not None:  # les plus récents sont en fin de fichier
+        rows = rows[-limit:]
     return rows
 
 
