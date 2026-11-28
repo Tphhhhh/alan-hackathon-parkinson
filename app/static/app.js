@@ -917,7 +917,7 @@ function drawDay() {
         ctx.arc(px, py, 10.5 * r, 0, Math.PI * 2);
         ctx.stroke();
       }
-      if (showValues) {
+      if (showValues || i === n - 1) {   // même avec beaucoup de séances, la plus récente garde sa valeur affichée
         const other = s[h === "right" ? "left" : "right"];
         let above = !other?.ok || t.score10 >= other.score10;
         // scores quasi identiques : les deux étiquettes sinon au même endroit — on les sépare (haut/bas)
