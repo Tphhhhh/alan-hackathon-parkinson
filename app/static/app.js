@@ -841,6 +841,14 @@ function drawDay() {
     ctx.fillStyle = "#8a93a6";
     ctx.fillText(fmt(s, s % 1 ? 1 : 0), W - 4 * r, ys);
   }
+  // cadre du tracé : axe vertical gauche + axe horizontal bas (les bandes de zones flottent sinon sans repère)
+  ctx.strokeStyle = "#b9c0cf";
+  ctx.lineWidth = r;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT);
+  ctx.lineTo(padL, H - padB);
+  ctx.lineTo(W - padR, H - padB);
+  ctx.stroke();
   // légende
   ctx.textAlign = "left";
   ctx.font = `700 ${11 * r}px system-ui`;
