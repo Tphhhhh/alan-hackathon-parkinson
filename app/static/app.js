@@ -820,6 +820,7 @@ function drawDay() {
   const n = seances.length;
   const x = (i) => (n === 1 ? (padL + W - padR) / 2 : padL + 26 * r + (i * (W - padL - padR - 52 * r)) / (n - 1));
   const showValues = n <= 5;
+  const labelEvery = Math.ceil(n / 5);   // heures espacées si beaucoup de séances (évite le chevauchement)
   for (const h of PLAN) {
     ctx.strokeStyle = HAND_COLORS[h];
     ctx.lineWidth = 2.5 * r;
@@ -858,13 +859,15 @@ function drawDay() {
         ctx.fillText(fmt(t.score10, 1), px + 16 * r, above ? py - 9 * r : py + 11 * r);
       }
     }
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#15203a";
-    ctx.font = `600 ${11 * r}px system-ui`;
-    ctx.fillText(s.timestamp.slice(11, 16), x(i), H - padB + 11 * r);
-    ctx.fillStyle = "#5d6679";
-    ctx.font = `${10 * r}px system-ui`;
-    ctx.fillText(MOMENT_SHORT[s.context?.moment] ?? "", x(i), H - padB + 25 * r);
+    if (i % labelEvery === 0 || i === n - 1) {   // dernière séance toujours étiquetée
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#15203a";
+      ctx.font = `600 ${11 * r}px system-ui`;
+      ctx.fillText(s.timestamp.slice(11, 16), x(i), H - padB + 11 * r);
+      ctx.fillStyle = "#5d6679";
+      ctx.font = `${10 * r}px system-ui`;
+      ctx.fillText(MOMENT_SHORT[s.context?.moment] ?? "", x(i), H - padB + 25 * r);
+    }
   });
 }
 
