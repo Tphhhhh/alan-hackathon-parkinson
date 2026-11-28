@@ -900,7 +900,15 @@ function drawDay() {
   seances.forEach((s, i) => {
     for (const h of PLAN) {
       const t = s[h];
-      if (!t?.ok) continue;
+      if (!t?.ok) {
+        if (t) {   // test refusé : une croix rouge sur l'axe des temps, le trou n'est plus silently ignoré
+          ctx.fillStyle = "#c92a2a";
+          ctx.textAlign = "center";
+          ctx.font = `700 ${10 * r}px system-ui`;
+          ctx.fillText("✕", x(i), H - padB);
+        }
+        continue;
+      }
       const px = x(i);
       const py = y(t.score10);
       ctx.fillStyle = ZONE_COLORS[zoneOf10(t.score10)];
