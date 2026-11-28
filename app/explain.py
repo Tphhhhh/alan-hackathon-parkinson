@@ -33,7 +33,8 @@ depuis la dernière prise et à un éventuel repas dans l'heure quand ils sont c
 - ce qui pèse le plus sur la note (pauses, lenteur, ouverture réduite…).
 Ne pose aucun diagnostic, ne conseille jamais de modifier un traitement ou une dose. Si le résultat se dégrade \
 nettement, suggère simplement de le noter pour en parler au neurologue. Si le test semble peu fiable \
-(avertissements), dis-le."""
+(avertissements), dis-le. S'il n'y a de résultat exploitable que pour une seule main, dis-le simplement, sans \
+inventer l'autre."""
 
 
 def facts(rows, previous):
