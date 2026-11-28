@@ -7,7 +7,9 @@ Le serveur refait exactement le calcul de model/ : choix de la main, angle pouce
 mesures de Rochester, note LightGBM. Chaque test est ajouté à data/sessions.jsonl.
 """
 import argparse
+import csv
 import hashlib
+import io
 import json
 import re
 import sys
@@ -22,7 +24,7 @@ from typing import Literal, Optional
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -275,6 +277,22 @@ def api_sessions_summary(limit: Optional[int] = None):
     if limit is not None:  # les plus récentes sont en fin de liste
         out = out[-limit:]
     return out
+
+
+@app.get("/api/sessions/export")
+def api_sessions_export(hand: Optional[str] = None, ok: Optional[bool] = None):
+    """Export CSV de l'historique pour un tableur : une ligne par test, mêmes filtres ?hand/?ok que /api/sessions.
+    Déclaré AVANT /api/sessions/{session_id} : sinon FastAPI lirait « export » comme un id de séance."""
+    rows = api_sessions(hand=hand, ok=ok)  # lève déjà 422 si hand est inconnu
+    cols = ["timestamp", "session_id", "hand", "ok", "error", "score10", "zone_label", "severity",
+            "detection_rate", "source_fps", "duration_s"]
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore")
+    writer.writeheader()
+    for r in rows:  # uniquement des colonnes plates : context/factors restent en JSON dans /api/sessions
+        writer.writerow({c: r.get(c) for c in cols})
+    return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="sessions.csv"'})
 
 
 @app.get("/api/sessions/{session_id}")
