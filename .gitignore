@@ -1,0 +1,19 @@
+# Fichiers ajoutés par Windows lors d'une copie depuis Internet
+*:Zone.Identifier
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# Secrets et environnement local
+.env
+.env.*
+
+# Système
+.DS_Store
+Thumbs.db
