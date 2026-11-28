@@ -22,10 +22,10 @@
       <div class="video-wrap">
         <video id="video" class="mirror" playsinline muted></video>
         <canvas id="overlay" class="mirror"></canvas>
-        <div id="hint" class="hint">Autorisez l'accès à la caméra</div>
-        <div id="countdown" class="countdown" hidden></div>
-        <div id="counter" class="counter" hidden><b id="tapCount">0</b><span>/ 10</span><span id="liveRate" class="rate"></span><span id="elapsed" class="elapsed">0,0 s</span></div>
-        <div id="analysing" class="analysing" hidden><span class="spinner"></span>Analyse en cours…</div>
+        <div id="hint" class="hint" role="status" aria-live="polite">Autorisez l'accès à la caméra</div>
+        <div id="countdown" class="countdown" role="status" aria-live="polite" hidden></div>
+        <div id="counter" class="counter" hidden aria-label="Tapotements comptés"><b id="tapCount" role="status" aria-live="polite">0</b><span aria-hidden="true">/ 10</span><span id="liveRate" class="rate" aria-hidden="true"></span><span id="elapsed" class="elapsed" aria-hidden="true">0,0 s</span></div>
+        <div id="analysing" class="analysing" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span>Analyse en cours…</div>
       </div>
       <div class="curve-box">
         <div class="curve-head"><span>Ouverture pouce–index, en degrés</span><span id="fps" class="muted"></span></div>
