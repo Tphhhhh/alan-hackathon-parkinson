@@ -144,8 +144,12 @@ button.primary {
   cursor: pointer;
 }
 button.primary:disabled { opacity: .45; cursor: not-allowed; }
+button.primary:hover:not(:disabled) { background: #2456cf; }
 button.ghost { width: 100%; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: transparent; font: inherit; cursor: pointer; }
+button.ghost:hover { background: var(--bg); }
 button.link { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; }
+button.link:hover { color: var(--ink); }
+.seg button:hover { color: var(--ink); }
 .kbd { font-size: 12px; text-align: center; margin: 8px 0 0; }
 
 /* --- Résultat --- */
@@ -213,7 +217,7 @@ button.link { border: 0; background: none; color: var(--muted); font: inherit; f
 
 /* Lecture de la séance par Claude (ou texte modèle) */
 .explain-box { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); }
-.explain-box p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; }
+.explain-box p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; overflow-wrap: break-word; }
 .explain-box.loading p { color: var(--muted); font-style: italic; }
 .explain-box.modele { background: var(--bg); }
 
