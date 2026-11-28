@@ -56,6 +56,10 @@ def healthy_reference():
             "amplitude": float(h["amplitude_median_denoised"].median())}      # ≈ 37 °
 
 
+DECREMENT_WARN_DEG = 6.0   # baisse d'amplitude 1re → 2e moitié (en degrés) à partir de laquelle on signale
+STOPS_WARN = 3             # nombre de pauses entre tapotements à partir duquel on signale
+
+
 def explain(features):
     """Ce qui tire la note vers le bas, comparé au geste de référence, du plus marqué au moins marqué."""
     ref = healthy_reference()
@@ -74,10 +78,10 @@ def explain(features):
         found.append((1 - amp / ref["amplitude"],
                       f"Ouverture réduite : {fr(amp, 0)}° (sans symptôme : environ {fr(ref['amplitude'], 0)}°)"))
     dec = features["amplitude_decrement_last_to_first_half_denoised"]
-    if dec > 6:
+    if dec > DECREMENT_WARN_DEG:
         found.append((min(dec / 20, 1), f"L'ouverture diminue au fil des tapotements (−{fr(dec, 0)}°)"))
     stops = int(features["numInterruptions_denoised"])
-    if stops >= 3:
+    if stops >= STOPS_WARN:
         found.append((min(stops / 10, 1), f"Pauses entre les tapotements ({stops}, contre 0 sans symptôme)"))
     return [text for _, text in sorted(found, reverse=True)]
 
