@@ -177,8 +177,10 @@ def api_health():
 
 
 @app.get("/api/sessions")
-def api_sessions(hand: Optional[str] = None, ok: Optional[bool] = None, limit: Optional[int] = None):
+def api_sessions(hand: Optional[str] = None, ok: Optional[bool] = None, limit: Optional[int] = None,
+                 since: Optional[str] = None, before: Optional[str] = None):
     """Historique complet, filtrable : ?hand=right&ok=true&limit=20 ne renvoie que les 20 derniers tests ok de la droite.
+    ?since=AAAA-MM-JJ et ?before=AAAA-MM-JJ bornent par jour d'enregistrement (422 si la date est invalide).
 
     Pas de Query(default=...) ici : api_session, api_sessions_summary et api_explain appellent cette fonction
     directement, et un objet Query comme valeur par défaut cassait rows[-limit:] (TypeError)."""
@@ -186,6 +188,10 @@ def api_sessions(hand: Optional[str] = None, ok: Optional[bool] = None, limit: O
         raise HTTPException(422, f"hand inconnu : {hand!r} (attendu : left | right)")
     if limit is not None and limit < 1:
         raise HTTPException(422, f"limit doit valoir au moins 1, reçu : {limit}")
+    if since is not None:
+        _date_valide(since, "since")
+    if before is not None:
+        _date_valide(before, "before")
     if not SESSIONS.exists():
         return []
     rows = []
@@ -210,6 +216,10 @@ def api_sessions(hand: Optional[str] = None, ok: Optional[bool] = None, limit: O
         rows = [r for r in rows if r.get("hand") == hand]
     if ok is not None:
         rows = [r for r in rows if bool(r.get("ok")) == ok]
+    if since is not None:  # comparaison sur le jour ISO (timestamp en début de ligne, « AAAA-MM-JJTHH:MM:SS »)
+        rows = [r for r in rows if str(r.get("timestamp") or "")[:10] >= since]
+    if before is not None:
+        rows = [r for r in rows if str(r.get("timestamp") or "")[:10] <= before]
     if limit is not None:  # les plus récents sont en fin de fichier
         rows = rows[-limit:]
     return rows
@@ -380,6 +390,15 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+def _date_valide(v, nom):
+    """Valide un filtre ?since/?before : vraie date « AAAA-MM-JJ » (strptime refuse « 2025-13-40 » et le format libre)."""
+    try:
+        datetime.strptime(v, "%Y-%m-%d")
+    except (ValueError, TypeError):
+        raise HTTPException(422, f"{nom} doit être une date « AAAA-MM-JJ », reçu : {v!r}")
+    return v
 
 
 def _previous_same_hand(exclude_session, hand):
