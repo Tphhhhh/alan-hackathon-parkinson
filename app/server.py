@@ -117,9 +117,9 @@ class ScoreRequest(BaseModel):
     session_id: Optional[str] = Field(default=None, max_length=64)  # séance = main droite + main gauche
     hand: Literal["left", "right"]
     mirrored: bool = False
-    width: int = Field(gt=0)
-    height: int = Field(gt=0)
-    frames: list[Frame] = Field(min_length=30)
+    width: int = Field(gt=0, le=16384)    # aucune webcam ne dépasse 16384 px de large
+    height: int = Field(gt=0, le=16384)
+    frames: list[Frame] = Field(min_length=30, max_length=20000)  # ~11 min à 30 img/s, très large pour 10 tapotements
     context: Optional[Context] = None
 
 
