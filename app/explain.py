@@ -202,6 +202,8 @@ def template(d):
     if facteurs and isinstance(facteurs[0], str) and facteurs[0]:
         f0 = _clip(facteurs[0])
         s += f" Ce qui pèse le plus : {f0[:1].lower()}{f0[1:]}."
-    if any(f["avertissements"] for f in hands.values()):
-        s += " Le test a des avertissements : le refaire si possible."
+    warns = [w for f in hands.values() for w in (f["avertissements"] if isinstance(f["avertissements"], list) else [])
+             if isinstance(w, str) and w]
+    if warns:  # nb d'avertissements + le premier, cités quand la liste est lisible
+        s += f" Le test a {len(warns)} avertissement{'s' if len(warns) > 1 else ''} ({_clip(warns[0], 120)}) : le refaire si possible."
     return s
