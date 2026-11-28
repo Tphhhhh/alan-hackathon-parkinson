@@ -395,3 +395,30 @@ def test_score_series_refuse_si_main_trop_rarement_vue_ou_trop_peu_de_tapotement
     # 6 tapotements seulement : la note est calculée mais un avertissement « 10 attendus » est émis
     res = score.score_series(score.synthetic(freq=3.0, amp_start=50, amp_end=48, taps=6))
     assert res["ok"] is True and any("seulement 6 tapotements détectés (10 attendus)" in w for w in res["warnings"])
+
+
+def test_pick_hand_garde_la_plus_grande_des_deux_mains_de_meme_etiquette():
+    """Deux mains portant l'étiquette visée (deux personnes) : on garde la plus grande, comme Rochester."""
+    small = [[0.0, 0.0] for _ in range(21)]
+    big = [[0.0, 0.0] for _ in range(21)]
+    small[0], small[4] = [0.5, 0.5], [0.55, 0.5]     # poignet–pouce court
+    big[0], big[4] = [0.5, 0.5], [0.9, 0.5]           # poignet–pouce long
+    hands = [("Right", 0.95, small), ("Right", 0.99, big), ("Left", 0.99, small)]
+    assert capture.pick_hand(hands, "Right") is big
+    assert capture.pick_hand(hands, "Left") is small
+    # confiance de latéralité <= 0,9 : la main est ignorée (seuil de Rochester)
+    assert capture.pick_hand([("Right", 0.9, big)], "Right") is None
+    assert capture.pick_hand([("Right", 0.89, big)], "Right") is None
+    assert capture.pick_hand([], "Right") is None
+
+
+def test_series_from_frames_marque_not_found_quand_la_main_est_absente():
+    """Une image sans la main visée (ou angle dégénéré) produit NOT_FOUND, pas un crash."""
+    good = [[0.5, 0.5] for _ in range(21)]
+    good[0], good[1], good[4], good[8] = [0.5, 0.5], [0.45, 0.48], [0.5, 0.3], [0.7, 0.5]
+    degenere = [[0.5, 0.5] for _ in range(21)]  # tous les repères au même pixel : vecteur nul
+    frames = [[("Right", 0.98, good)], [], [("Right", 0.98, degenere)], [("Left", 0.98, good)]]
+    D, wrists = capture.series_from_frames(frames, "Right", W, H)
+    assert D[0] == pytest.approx(90.0, abs=0.5) and D[1] == capture.NOT_FOUND
+    assert D[2] == capture.NOT_FOUND and D[3] == capture.NOT_FOUND  # mauvaise étiquette
+    assert wrists[1] == (capture.NOT_FOUND, capture.NOT_FOUND) and wrists[0][0] > 0
