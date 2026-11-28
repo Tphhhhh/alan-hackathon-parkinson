@@ -73,9 +73,13 @@ Le navigateur ne calcule rien de définitif : le serveur refait tout le calcul a
 |---|---|
 | `POST /api/score` | note un test (repères MediaPipe + contexte) et l'ajoute à `data/sessions.jsonl` |
 | `POST /api/explain` | lecture de la séance en langage simple (Claude, ou texte modèle sans clé) |
-| `GET /api/sessions` | tout l'historique (les tests anciens sont complétés zone/note à la lecture) |
-| `GET /api/sessions/{id}` | une seule séance, `404` si inconnue |
+| `GET /api/sessions` | tout l'historique (les tests anciens sont complétés zone/note à la lecture), filtrable : `?hand=left|right`, `?ok=true|false`, `?limit=N` |
+| `GET /api/sessions/summary` | une ligne par séance, les deux mains agrégées avec la pire zone atteinte |
+| `GET /api/sessions/{id}` | une seule séance, `404` si inconnue (le message liste les séances connues) |
 | `DELETE /api/sessions` | efface tout l'historique (bouton « Effacer » de la page) |
+| `DELETE /api/sessions/{id}` | supprime une seule séance, `404` si inconnue |
+| `GET /api/stats` | chiffres d'ensemble : tests totaux/ok, nb de séances, moyenne/min/max de la note sur 10, répartition par zone |
+| `GET /api/config` | contraintes publiques de `POST /api/score` (moments connus, bornes du payload) lues dans le schéma des modèles |
 | `GET /api/zones` | seuils, libellés et textes des verdicts, pour la jauge et la courbe du jour |
 | `GET /api/health` | sonde de santé (load balancer + `HEALTHCHECK` du conteneur) |
 
@@ -85,6 +89,11 @@ Le navigateur ne calcule rien de définitif : le serveur refait tout le calcul a
 .venv/bin/python -m pytest -q                  # chaîne complète sur signaux synthétiques, API comprise
 .venv/bin/python model/score.py --selftest
 ```
+
+La suite épingle les garanties de la chaîne : rééchantillonnage 30 img/s sans interpolation à travers un trou de
+suivi, temps immobile rogné avant/après le geste, gardes-fours (main vue < 50 %, moins de 5 tapotements, repères
+invalides → 422 ou refus propre), note sur 10 monotone et bornée, zones à seuil exact, lignes JSON corrompues ignorées,
+et les routes de l'historique (filtres, résumé par séance, statistiques, suppressions).
 
 ## Lecture par Claude
 
