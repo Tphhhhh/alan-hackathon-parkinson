@@ -14,6 +14,9 @@ const CADRE = { largeur: ECRAN.largeur + 2 * BORD, hauteur: ECRAN.hauteur + 2 * 
 
 type Vue = 'patient' | 'medecin'
 
+/** Zone de l'item 3.4 (même découpage que la vue médecin). */
+const nomZone = (s: number) => (s < 0.5 ? 'Normal' : s < 1.5 ? 'Slight' : s < 2.5 ? 'Mild' : s < 3.5 ? 'Moderate' : 'Severe')
+
 /** Échelle du téléphone : il prend toute la hauteur disponible, sans se déformer. */
 function useEchelle(zone: RefObject<HTMLDivElement | null>) {
   const [echelle, setEchelle] = useState(1)
@@ -38,12 +41,14 @@ export function Demo() {
   const zone = useRef<HTMLDivElement>(null)
   const echelle = useEchelle(zone)
 
-  // Pastille « nouveau score » sur le bouton médecin quand un test se termine côté patient.
+  // Quand un test se termine côté patient : pastille « new score » sur le bouton Doctor et notification du médecin.
   const e = useEtat()
-  const nbTests = e.mesures.filter((m) => m.patientId === PATIENTE_DEMO).length
+  const tests = e.mesures.filter((m) => m.patientId === PATIENTE_DEMO)
+  const nbTests = tests.length
   const [vus, setVus] = useState(nbTests)
   const nouveau = vue === 'patient' && nbTests > vus
   useEffect(() => { if (vue === 'medecin') setVus(nbTests) }, [vue, nbTests])
+  const dernier = tests.filter((m) => m.source === 'modele').sort((a, b) => a.heure.localeCompare(b.heure)).pop()
 
   return (
     <div className="demo">
@@ -62,7 +67,8 @@ export function Demo() {
       </header>
 
       <div className="demo-scene">
-        <div ref={zone} className="demo-patient" hidden={vue !== 'patient'}>
+        {/* Le téléphone reste affiché sous la vue médecin : une analyse en cours ne s'interrompt pas. */}
+        <div ref={zone} className="demo-patient">
           <div style={{ width: CADRE.largeur * echelle, height: CADRE.hauteur * echelle }}>
             <div className="demo-telephone" style={{ width: ECRAN.largeur, height: ECRAN.hauteur, borderWidth: BORD, transform: `scale(${echelle})` }}>
               <div className="demo-encoche" aria-hidden="true" />
@@ -70,7 +76,21 @@ export function Demo() {
             </div>
           </div>
         </div>
-        <iframe className="demo-medecin" hidden={vue !== 'medecin'} src="/doctor" title="Doctor view" />
+        <iframe className={`demo-medecin ${vue === 'medecin' ? 'visible' : ''}`} src="/doctor" title="Doctor view" />
+
+        {nouveau && dernier && (
+          <div className="demo-notif" role="alert" key={dernier.id}>
+            <p className="demo-notif-qui">Dr Claire Moreau · Rainet</p>
+            <strong>New test from Jeanne Martin</strong>
+            <p>
+              {(['droite', 'gauche'] as const).map((c) => {
+                const s = dernier.parMain?.[c] ?? dernier.score
+                return <span key={c}>{c === 'droite' ? 'Right' : 'Left'} hand: <b>{nomZone(s)}</b> ({s.toFixed(1)})</span>
+              })}
+            </p>
+            <button onClick={() => setVue('medecin')}>Open the doctor view</button>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -551,3 +551,14 @@ body.sans-defilement .p-page { flex: 1; min-height: 0; display: flex; flex-direc
 .b-bouton img, .b-etat img { width: 20px; height: 20px; }
 .b-etat { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font-size: 14px; font-weight: 600; color: var(--encre-douce); }
 .b-tenue.portee .b-etat { color: var(--accent); }
+
+/* Analyse en arrière-plan : bandeau en bas des écrans patient (accueil, boutique) */
+.analyse-fond { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 10px 12px 10px 16px; border-radius: 999px; background: #1d3b2a; color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 10px 30px rgba(30, 45, 34, 0.3); white-space: nowrap; animation: analyse-fond-arrivee .35s ease-out; }
+.analyse-fond.en_cours { padding-right: 18px; }
+.analyse-fond.fini { background: var(--accent); }
+.analyse-fond.qualite, .analyse-fond.erreur { background: #a8520f; }
+.analyse-fond img { height: 18px; vertical-align: -3px; }
+.analyse-fond button { border: 0; border-radius: 999px; padding: 6px 12px; background: #fff; color: var(--encre); font-weight: 700; font-size: 14px; }
+.analyse-fond-roue { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: analyse-fond-tour .8s linear infinite; }
+@keyframes analyse-fond-tour { to { transform: rotate(360deg); } }
+@keyframes analyse-fond-arrivee { from { opacity: 0; transform: translate(-50%, 10px); } }

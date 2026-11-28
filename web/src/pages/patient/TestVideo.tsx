@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import type { Moment } from '../../types'
-import { ecartHeurePrevue, LIBELLES_MOMENT } from '../../lib/protocole'
-import { ajouterMesure, lireEtat, maintenant, minutesDepuisDernierePrise, PATIENTE_DEMO, uid, useEtat } from '../../lib/store'
-import { analyser, MODELE_REEL } from '../../model'
+import { LIBELLES_MOMENT } from '../../lib/protocole'
+import { PATIENTE_DEMO, useEtat } from '../../lib/store'
+import { MODELE_REEL } from '../../model'
 import type { EnregistrementMain } from '../../model'
 import { EtapesGeste, GesteAnime, Grenouille } from '../../components/Mascotte'
 import { TraceMain } from '../../components/TraceMain'
 import type { EtatMain } from '../../components/TraceMain'
-import { gagnerNenuphars, IMAGE_NENUPHAR, NENUPHARS_PAR_MAIN, useBoutique } from '../../lib/boutique'
+import { IMAGE_NENUPHAR, NENUPHARS_PAR_MAIN, useBoutique } from '../../lib/boutique'
+import { lancerAnalyse, lireAnalyse, oublierAnalyse, useAnalyse } from '../../lib/analyseFond'
 import { GrenouilleHabillee } from '../../components/Recompenses'
 
 /** Durée fixe d'une main si le suivi en direct ne marche pas (serveur du modèle arrêté). */
@@ -51,7 +52,19 @@ export function TestVideo() {
   const moment: Moment = momentParam && MOMENTS.includes(momentParam) ? momentParam : 'demande'
   const patient = e.patients.find((p) => p.id === PATIENTE_DEMO) ?? e.patients.find((p) => p.id === e.patientConnecte) ?? null
 
-  const [etape, setEtape] = useState<Etape>({ type: 'intro' })
+  // L'analyse tourne en arrière-plan (lib/analyseFond.ts) : en revenant sur cet écran pendant qu'elle tourne, on la retrouve.
+  const analyse = useAnalyse()
+  const [etape, setEtape] = useState<Etape>(() => {
+    const a = lireAnalyse()
+    return a.statut === 'en_cours' ? { type: 'analyse' } : a.statut === 'fini' ? { type: 'fini', gain: a.gain } : { type: 'intro' }
+  })
+  // Fin de l'analyse pendant qu'on regarde cet écran : on affiche le résultat ici.
+  useEffect(() => {
+    if (etape.type !== 'analyse' && etape.type !== 'fini') return
+    if (analyse.statut === 'fini') { setEtape({ type: 'fini', gain: analyse.gain }); oublierAnalyse() }
+    else if (analyse.statut === 'qualite') { setEtape({ type: 'qualite' }); oublierAnalyse() }
+    else if (analyse.statut === 'erreur') { setEtape({ type: 'erreur', message: "We couldn't analyse the video." }); oublierAnalyse() }
+  }, [analyse, etape.type])
   // Le test démarre sans clic : on lit le repas dans une référence, toujours à jour (l'état React serait périmé ici).
   const repasRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -153,28 +166,11 @@ export function TestVideo() {
       }, 100)
     })
 
-  const terminer = async (enregistrements: EnregistrementMain[]) => {
+  /** Lance l'analyse en arrière-plan : elle continue même si la patiente quitte cet écran (boutique…). */
+  const terminer = (enregistrements: EnregistrementMain[]) => {
     couperCamera()
     setEtape({ type: 'analyse' })
-    const now = maintenant()
-    const minutes = minutesDepuisDernierePrise(lireEtat(), patient.id, now)
-    try {
-      const repas = repasRef.current
-      const r = await analyser(enregistrements, { moment, minutesDepuisPrise: minutes, repas })
-      if (annuleRef.current) return
-      if (r.confiance < 0.5) { setEtape({ type: 'qualite' }); return }
-      ajouterMesure({
-        id: uid(), patientId: patient.id, heure: now.toISOString(), moment, minutesDepuisPrise: minutes, repas,
-        score: Math.round(r.score * 10) / 10, confiance: r.confiance, mouvementsInvolontaires: r.mouvementsInvolontaires,
-        details: r.details, parMain: r.parMain, source: MODELE_REEL ? 'modele' : 'simule',
-        ecartPrevuMin: ecartHeurePrevue(lireEtat(), patient, moment, now),
-      })
-      gagnerNenuphars(gainRef.current)
-      setEtape({ type: 'fini', gain: gainRef.current })
-    } catch {
-      setEtape({ type: 'erreur', message: "We couldn't analyse the video." })
-    }
-    // La vidéo n'est ni stockée ni envoyée : les Blob sont libérés ici.
+    lancerAnalyse({ patient, moment, repas: repasRef.current, enregistrements, gain: gainRef.current })
   }
 
   /** Attend que la main soit vue (stable), ou un clic sur le bouton de secours si le suivi ne marche pas. */
@@ -208,7 +204,7 @@ export function TestVideo() {
         // Sans suivi en direct (pincées non comptées), la main terminée rapporte quand même ses 10 nénuphars.
         gainRef.current += suiviPretRef.current ? Math.min(tapotementsRef.current.length, NENUPHARS_PAR_MAIN) : NENUPHARS_PAR_MAIN
       }
-      await terminer(enregistrements)
+      terminer(enregistrements)
     } catch {
       couperCamera()
       setEtape({ type: 'erreur', message: "We couldn't record the video." })
@@ -297,7 +293,8 @@ export function TestVideo() {
           <div className="p-carte p-centre p-etat">
             <Grenouille pose="ok-profil" hauteur={HAUTEUR_GRENOUILLE_ETAT} />
             <h2 className="p-h2">Looking at your video…</h2>
-            <p style={{ color: 'var(--encre-douce)' }}>Just a few seconds.</p>
+            <p style={{ color: 'var(--encre-douce)' }}>Just a few seconds. You can visit the shop meanwhile: I keep working.</p>
+            <button className="p-btn grand" onClick={() => navigate('/patient/boutique')}>Visit the shop</button>
           </div>
         )}
 

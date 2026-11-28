@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { DemoBarre } from './components/DemoBarre'
 import { Declencheurs } from './components/Declencheurs'
+import { AnalyseEnCours } from './components/AnalyseEnCours'
 import { Accueil } from './pages/Accueil'
 import { Demo } from './pages/Demo'
 import { EspacePatient } from './pages/patient/EspacePatient'
@@ -17,6 +18,7 @@ export default function App() {
     <BrowserRouter>
       <DemoBarre />
       <Declencheurs />
+      <AnalyseEnCours />
       <Routes>
         <Route path="/" element={<Accueil />} />
         <Route path="/patient" element={<EspacePatient />} />
