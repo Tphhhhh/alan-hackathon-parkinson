@@ -568,8 +568,6 @@ def test_api_sessions_filtres_hand_ok_limit(tmp_path, monkeypatch):
     assert client.get("/api/sessions?limit=0").status_code == 422
 
 
-@pytest.mark.xfail(strict=False, reason="bug connu : api_sessions() appelé en interne (par /api/stats, /api/sessions/{id}…) reçoit "
-                                       "l'objet Query comme limit -> 500 dès qu'il y a de l'historique (app/server.py, à corriger côté serveur)")
 def test_api_stats_agrege_l_historique(tmp_path, monkeypatch):
     """GET /api/stats : tests totaux/ok, nb de séances, moyenne/min/max de la note sur 10, répartition par zone (libellés)."""
     from fastapi.testclient import TestClient
