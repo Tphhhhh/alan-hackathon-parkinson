@@ -372,6 +372,9 @@ def api_config():
     props = ScoreRequest.model_json_schema()["properties"]
     return {
         "moments": dict(explain.MOMENTS),  # clés -> libellé, depuis la source unique d'explain
+        "hands": props["hand"].get("enum"),  # Literal["left","right"] -> ["left", "right"]
+        "session_id_max": props["session_id"].get("maxLength"),
+        "contexte_champs": sorted(Context.model_json_schema()["properties"]),
         "last_dose_format": "HH:MM",
         "frames_min": props["frames"].get("minItems"),
         "frames_max": props["frames"].get("maxItems"),
