@@ -812,7 +812,7 @@ function drawDay() {
   const H = c.height;
   ctx.clearRect(0, 0, W, H);
   const padL = 62 * r;
-  const padR = 10 * r;
+  const padR = 30 * r;   // marge à droite pour l'échelle numérique 0–10
   const padT = 18 * r;
   const padB = 34 * r;
   const y = (s) => padT + (1 - Math.min(Math.max(s, 0), 10) / 10) * (H - padT - padB);   // 10 en haut
@@ -826,6 +826,20 @@ function drawDay() {
     ctx.fillStyle = ZONE_COLORS[z];
     ctx.textAlign = "right";
     ctx.fillText(ZONE_LABELS[z], padL - 6 * r, (y0 + y1) / 2);
+  }
+  // échelle numérique à droite du tracé : les zones sont nommées à gauche, les valeurs absolues se lisent ici
+  ctx.textAlign = "right";
+  ctx.font = `600 ${10 * r}px system-ui`;
+  for (const s of [0, 2.5, 5, 7.5, 10]) {
+    const ys = y(s);
+    ctx.strokeStyle = "#c6ccd8";
+    ctx.lineWidth = r;
+    ctx.beginPath();
+    ctx.moveTo(W - padR, ys);
+    ctx.lineTo(W - padR + 5 * r, ys);
+    ctx.stroke();
+    ctx.fillStyle = "#8a93a6";
+    ctx.fillText(fmt(s, s % 1 ? 1 : 0), W - 4 * r, ys);
   }
   // légende
   ctx.textAlign = "left";
