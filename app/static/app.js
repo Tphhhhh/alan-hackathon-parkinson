@@ -334,6 +334,7 @@ async function startTest() {
   if (state === "countdown" || state === "recording" || state === "scoring" || !landmarker) return;
   state = "countdown";
   $("result").hidden = true;
+  $("setup").hidden = false;   // le résultat remplace la carte de réglage ; on la remet pour le test
   $("start").disabled = true;
   $("hint").hidden = true;
   const cd = $("countdown");
@@ -396,8 +397,21 @@ async function finishTest() {
   loadHistory();
 }
 
+function drawScale(r) {
+  const pct = (v) => `${(Math.min(Math.max(v, 0), 4) / 4) * 100}%`;
+  const ref = r.reference || {};
+  $("scaleTicks").innerHTML = Object.entries(ref)
+    .filter(([k, v]) => Number(k) <= 3 && v.n >= 20)   // la note 4 n'a que 5 vidéos : repère trop fragile
+    .map(([k, v]) => `<div class="tick" style="left:${pct(v.median)}"><span>noté ${k}</span></div>`)
+    .join("");
+  $("scaleDot").hidden = !r.ok;
+  if (r.ok) $("scaleDot").style.left = pct(r.severity);
+}
+
 function showResult(r) {
+  $("setup").hidden = true;
   $("result").hidden = false;
+  drawScale(r);
   const err = $("resultError");
   const pill = $("scorePill");
   if (!r.ok) {

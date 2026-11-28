@@ -111,6 +111,14 @@ def main():
     print(f"  Pearson  {cv['pearsonr']:.4f}  (article : {PAPER['pearsonr']})")
     print(f"  Spearman {cv['spearmanr']:.4f}   exactitude après arrondi {cv['accuracy']:.1%}")
 
+    # Repères d'interprétation : le modèle tasse l'échelle (un sujet noté 0 obtient souvent ~0,7, un noté 3 ~2,1).
+    by_rating = pd.DataFrame({"rating": labels, "pred": cv_preds}).groupby("rating")["pred"]
+    cv_by_rating = {int(k): {"n": int(g.size), "median": round(float(g.median()), 2),
+                             "q25": round(float(g.quantile(0.25)), 2), "q75": round(float(g.quantile(0.75)), 2)}
+                    for k, g in by_rating}
+    print("  Note prédite médiane selon la note des neurologues :",
+          ", ".join(f"{k} → {v['median']}" for k, v in cv_by_rating.items()))
+
     final = regressor().fit(X, labels)
     train_stats = features.describe(percentiles=[0.01, 0.05, 0.5, 0.95, 0.99]).to_dict()
 
@@ -121,6 +129,7 @@ def main():
         "all_features": list(features.columns),
         "train_stats": train_stats,          # pour repérer une vidéo hors du domaine d'entraînement
         "cv_metrics": cv,
+        "cv_by_rating": cv_by_rating,        # note prédite (validation croisée) selon la note des neurologues
         "meta": {
             "source": f"github.com/ROC-HCI/finger-tapping-severity@{UPSTREAM_COMMIT}",
             "paper": "Islam et al., npj Digital Medicine 6:156 (2023), doi:10.1038/s41746-023-00905-9",
@@ -132,7 +141,8 @@ def main():
     }
     joblib.dump(bundle, MODEL_PATH)
     (ARTIFACTS / "severity_model.json").write_text(json.dumps(
-        {k: bundle[k] for k in ("features", "cv_metrics", "meta")}, indent=2, ensure_ascii=False, default=float),
+        {k: bundle[k] for k in ("features", "cv_metrics", "cv_by_rating", "meta")}, indent=2, ensure_ascii=False,
+        default=float),
         encoding="utf-8")
     print(f"Modèle final ({len(labels)} vidéos) sauvegardé : {MODEL_PATH.relative_to(HERE.parent)}")
 

@@ -31,6 +31,38 @@
     "kendalltau": 0.48637989632960577,
     "accuracy": 0.50920245398773
   },
+  "cv_by_rating": {
+    "0": {
+      "n": 108,
+      "median": 0.73,
+      "q25": 0.44,
+      "q75": 1.1
+    },
+    "1": {
+      "n": 181,
+      "median": 1.11,
+      "q25": 0.88,
+      "q75": 1.41
+    },
+    "2": {
+      "n": 141,
+      "median": 1.6,
+      "q25": 1.18,
+      "q75": 1.9
+    },
+    "3": {
+      "n": 54,
+      "median": 2.08,
+      "q25": 1.72,
+      "q75": 2.44
+    },
+    "4": {
+      "n": 5,
+      "median": 2.86,
+      "q25": 2.06,
+      "q75": 2.97
+    }
+  },
   "meta": {
     "source": "github.com/ROC-HCI/finger-tapping-severity@5889255748fe87838428f1cba25481018740f94e",
     "paper": "Islam et al., npj Digital Medicine 6:156 (2023), doi:10.1038/s41746-023-00905-9",
@@ -41,7 +73,7 @@
       "subsample": 0.8,
       "random_state": 42
     },
-    "trained_at": "2026-11-28T11:28:40",
+    "trained_at": "2026-11-28T11:48:57",
     "versions": {
       "python": "3.12.9",
       "lightgbm": "4.7.0",

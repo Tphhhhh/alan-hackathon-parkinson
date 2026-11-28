@@ -31,6 +31,7 @@ MODEL_PATH = HERE / "artifacts" / "severity_model.joblib"
 SEVERITY_LABELS = {0: "normal", 1: "très léger", 2: "léger", 3: "modéré", 4: "sévère"}
 MIN_DETECTION_RATE = 0.5   # part minimale d'images où la main est vue
 MIN_TAPS = 5               # le protocole en demande 10 ; en dessous de 5 les statistiques n'ont plus de sens
+OUT_OF_RANGE_WARN = 3      # nombre de mesures hors plage d'entraînement à partir duquel on prévient
 
 # Mesures lisibles par un humain, reprises telles quelles des sorties de Rochester
 READABLE = {
@@ -129,9 +130,10 @@ def score_series(data):
     raw = float(bundle["pipeline"].predict(X)[0])
     severity = float(np.clip(raw, 0, 4))
     flagged = out_of_range(features, bundle)
-    if flagged:
-        result["warnings"].append(f"{len(flagged)} mesure(s) hors de la plage des vidéos d'entraînement : "
-                                  + ", ".join(f["feature"] for f in flagged))
+    # Une ou deux mesures hors plage, c'est courant (même chez des sujets sains) ; au-delà, la note est moins sûre.
+    if len(flagged) >= OUT_OF_RANGE_WARN:
+        result["warnings"].append(f"Geste inhabituel par rapport aux vidéos de l'étude ({len(flagged)} mesures "
+                                  "hors plage) : note moins sûre, refaire le test si possible.")
     if taps < 8:
         result["warnings"].append(f"seulement {taps} tapotements détectés (10 attendus)")
 
@@ -141,6 +143,7 @@ def score_series(data):
         severity_class=int(round(severity)),
         severity_label=SEVERITY_LABELS[int(round(severity))],
         readable={key: round(float(features[key]), dec) for key, (_, _, dec) in READABLE.items()},
+        reference=bundle.get("cv_by_rating"),   # note prédite médiane selon la note des neurologues
         out_of_range=flagged,
         features={k: (float(v) if np.isscalar(v) else v) for k, v in features.items()},
     )
