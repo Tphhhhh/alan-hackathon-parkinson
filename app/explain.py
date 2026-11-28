@@ -131,6 +131,11 @@ def _fmt(x):
     return f"{x:.1f}".replace(".", ",")
 
 
+def _clip(x, maxlen=200):
+    """Texte tronqué à maxlen caractères avec « … » : un texte de zone/facteur interminable ne noie pas la lecture."""
+    return x if len(x) <= maxlen else x[:maxlen].rstrip() + "…"
+
+
 def _fmt_minutes(m):
     """« 170 min » : arrondit un flottant (170.0 -> « 170 min »), ignore NaN/texte et borne les négatifs à 0."""
     try:
@@ -191,10 +196,11 @@ def template(d):
                           key=lambda kv: kv[1]["note_sur_10"] if _num(kv[1]["note_sur_10"]) else float("inf"))
     zt = weakest.get("texte_zone")
     if isinstance(zt, str) and zt.strip():  # texte explicatif de la zone (mêmes textes que /api/zones et la page)
+        zt = _clip(zt)  # texte de zone corrompu/illimité : tronqué, pas un pavé dans la lecture
         s += f" Pour la {weak_h}, la zone « {_txt(weakest.get('niveau')).lower()} » se lit : {zt[0].lower()}{zt[1:]}"
     facteurs = weakest.get("facteurs") or []
     if facteurs and isinstance(facteurs[0], str) and facteurs[0]:
-        f0 = facteurs[0]
+        f0 = _clip(facteurs[0])
         s += f" Ce qui pèse le plus : {f0[:1].lower()}{f0[1:]}."
     if any(f["avertissements"] for f in hands.values()):
         s += " Le test a des avertissements : le refaire si possible."
