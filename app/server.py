@@ -7,6 +7,7 @@ Le serveur refait exactement le calcul de model/ : choix de la main, angle pouce
 mesures de Rochester, note LightGBM. Chaque test est ajouté à data/sessions.jsonl.
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -143,6 +144,11 @@ class ScoreRequest(BaseModel):
 
 @app.post("/api/score")
 def api_score(req: ScoreRequest):
+    digest = hashlib.sha256(req.model_dump_json().encode("utf-8")).hexdigest()
+    doublon = _deja_enregistre(digest)
+    if doublon is not None:
+        # double envoi (double-clic, renvoi après un timeout réseau) : on ne compte pas deux fois le même test
+        raise HTTPException(409, f"test identique déjà enregistré à {doublon} (même session, main et repères)")
     stamps = [f.t for f in req.frames]
     for i in range(1, len(stamps)):
         if stamps[i] < stamps[i - 1]:
@@ -163,6 +169,7 @@ def api_score(req: ScoreRequest):
     result.update(session_id=req.session_id, hand=req.hand, source_fps=data["source_fps"], cropped_s=data["cropped_s"],
                   labels_seen=_labels_seen(frames), context=req.context.model_dump() if req.context else None,
                   timestamp=datetime.now().isoformat(timespec="seconds"),
+                  payload_sha=digest,
                   previous=_previous_same_hand(req.session_id, req.hand))  # avant _save : ce test n'y est pas encore
     _save(result)
     _save_raw(req, result["timestamp"])
@@ -413,6 +420,20 @@ def index():
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+def _deja_enregistre(digest):
+    """Horodatage du premier test déjà enregistré avec ce hash de payload, None sinon.
+    Un renvoi identique (même session_id, main, repères et horodatages) est un doublon, pas un nouveau test."""
+    if SESSIONS.exists():
+        for line in SESSIONS.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if r.get("payload_sha") == digest:
+                return r.get("timestamp")
+    return None
+
+
 def _date_valide(v, nom):
     """Valide un filtre ?since/?before : vraie date « AAAA-MM-JJ » (strptime refuse « 2025-13-40 » et le format libre)."""
     try:
@@ -463,7 +484,7 @@ def _save_raw(req, stamp):
 
 def _save(result):
     SESSIONS.parent.mkdir(exist_ok=True)
-    keep = {k: result.get(k) for k in ("timestamp", "session_id", "hand", "context", "ok", "error", "severity",
+    keep = {k: result.get(k) for k in ("timestamp", "session_id", "hand", "context", "ok", "error", "payload_sha", "severity",
                                        "severity_class",
                                        "severity_label", "score10", "equivalent", "zone", "zone_label",
                                        "zone_text", "factors", "readable", "taps", "warnings",
