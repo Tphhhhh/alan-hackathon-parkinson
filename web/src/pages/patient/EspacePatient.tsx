@@ -16,6 +16,8 @@ import { notificationsSupportees, useRappels } from './useRappels'
 import { MaJournee } from './MaJournee'
 import { AccueilMobile } from './AccueilMobile'
 import { TELEPHONE_LEGER, usePetitEcran } from '../../lib/ecran'
+import { boutique } from '../../lib/boutique'
+import { GrenouilleHabillee } from '../../components/Recompenses'
 
 export function EspacePatient() {
   const e = useEtat()
@@ -129,7 +131,7 @@ function Accueil({ patient }: { patient: Patient }) {
             {m.texte}
             {conf && <><br /><button className="p-lien" onClick={() => { annulerConfirmation(conf.id); setConfirmation(null) }}>Annuler, je me suis trompé(e)</button></>}
           </div>
-          <Grenouille pose={m.pose} hauteur={120} />
+          <GrenouilleHabillee pose={m.pose} hauteur={120} />
         </div>
       </div>
 
@@ -138,6 +140,7 @@ function Accueil({ patient }: { patient: Patient }) {
           <button className="p-lien" onClick={() => navigate('/patient/test?moment=demande')}>Je me sens bloqué(e)</button>
           <button className="p-lien" onClick={() => setVoirTraitement(true)}>Mon traitement</button>
           <button className="p-lien" onClick={() => setSignaler(true)}>Signaler une chute</button>
+          <button className="p-lien" onClick={() => navigate('/patient/boutique')}>Boutique · {boutique(e).nenuphars} nénuphars</button>
         </>} />
       </div>
       </div>

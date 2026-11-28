@@ -114,4 +114,15 @@ export interface EtatApp {
   decalageMinutes: number
   /** Patient connecté dans l'interface patient. */
   patientConnecte: string | null
+  /** Nénuphars gagnés aux tests et tenues de la grenouille (absent : valeurs de départ, voir lib/boutique.ts). */
+  boutique?: Boutique
+}
+
+/** Gamification : 1 pincée réussie = 1 nénuphar (10 par main), à dépenser en tenues pour la grenouille. */
+export interface Boutique {
+  nenuphars: number
+  /** Identifiants des tenues achetées (« classique » est offerte). */
+  achetes: string[]
+  /** Tenue portée par la grenouille. */
+  porte: string
 }

@@ -5,6 +5,7 @@ import { Accueil } from './pages/Accueil'
 import { Demo } from './pages/Demo'
 import { EspacePatient } from './pages/patient/EspacePatient'
 import { TestVideo } from './pages/patient/TestVideo'
+import { Boutique } from './pages/patient/Boutique'
 import { ListePatients } from './pages/soignant/ListePatients'
 import { NouveauPatient } from './pages/soignant/NouveauPatient'
 import { FichePatient } from './pages/soignant/FichePatient'
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="/demo" element={<Demo />} />
         <Route path="/apercu-telephone" element={<Demo />} />
         <Route path="/patient/test" element={<TestVideo />} />
+        <Route path="/patient/boutique" element={<Boutique />} />
         <Route path="/soignant" element={<ListePatients />} />
         <Route path="/soignant/nouveau" element={<NouveauPatient />} />
         <Route path="/soignant/patient/:id" element={<FichePatient />} />

@@ -174,11 +174,26 @@ function imageNenuphar(s: EtatNenuphar, a: number | null, t: number): number {
 
 export type EtatMain = 'vue' | 'aucune' | 'autre'
 
+/** Petit nénuphar à moitié transparent qui s'envole depuis les doigts : la pincée a rapporté un nénuphar. */
+function envolNenuphar(depuis: HTMLImageElement) {
+  const parent = depuis.parentElement
+  if (!parent) return
+  const el = document.createElement('div')
+  el.className = 'nenuphar-envol'
+  el.style.left = depuis.style.left
+  el.style.top = depuis.style.top
+  el.innerHTML = `<img src="${IMAGES_NENUPHAR[0]}" alt="" /><span>+1</span>`
+  el.setAttribute('aria-hidden', 'true')
+  el.addEventListener('animationend', () => el.remove())
+  parent.appendChild(el)
+}
+
 /**
  * `main` : la main testée ; seule celle-ci est tracée.
  * `nenuphar` : vrai pendant le compte à rebours et l'enregistrement (le nénuphar repart de zéro à chaque main).
  * `onPret` : le suivi en direct marche (sinon le test garde une durée fixe).
- * `onTapotement` : appelé à chaque tapotement repéré (chaque « pouf » du nénuphar).
+ * `onTapotement` : appelé à chaque tapotement repéré (chaque « pouf » du nénuphar) ; s'il renvoie vrai,
+ *   un petit nénuphar s'envole (la pincée a rapporté un nénuphar).
  */
 export function TraceMain({ videoRef, main, afficherEtat, nenuphar, onPret, onTapotement, onEtatMain }: {
   videoRef: RefObject<HTMLVideoElement | null>
@@ -186,7 +201,7 @@ export function TraceMain({ videoRef, main, afficherEtat, nenuphar, onPret, onTa
   afficherEtat: boolean
   nenuphar: boolean
   onPret: () => void
-  onTapotement: () => void
+  onTapotement: () => boolean | void
   /** Appelé quand la main testée apparaît ou disparaît (« vue », « aucune », « autre » main). */
   onEtatMain?: (etat: EtatMain) => void
 }) {
@@ -233,7 +248,7 @@ export function TraceMain({ videoRef, main, afficherEtat, nenuphar, onPret, onTa
             const a = points ? angle(points, video.videoWidth, video.videoHeight) : null
             const avant = etatNenuphar.current.pics.length
             const src = IMAGES_NENUPHAR[imageNenuphar(etatNenuphar.current, a, performance.now())]
-            if (etatNenuphar.current.pics.length > avant) rappels.current.onTapotement()
+            if (etatNenuphar.current.pics.length > avant && rappels.current.onTapotement()) envolNenuphar(img)
             if (!img.src.endsWith(src)) img.src = src
             // Le nénuphar se place entre le bout du pouce et le bout de l'index : on le voit s'écraser entre les doigts.
             if (points) {

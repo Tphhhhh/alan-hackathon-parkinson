@@ -14,13 +14,14 @@ import { periode, recapJour } from '../../lib/recap'
 import type { LigneRecap } from '../../lib/recap'
 import { useEtat } from '../../lib/store'
 import { ajouterJours, ajouterMinutes, debutJour, fmtDate, fmtHeure, memeJour, MINUTE } from '../../lib/temps'
-import { Grenouille } from '../../components/Mascotte'
 import type { Pose } from '../../components/Mascotte'
 import {
   IconeAlerte, IconeCalendrier, IconeCamera, IconeCoche, IconeMaison, IconePersonne, IconePilule,
 } from '../../components/Icones'
 import { Calendrier } from './MaJournee'
 import { TELEPHONE_LEGER } from '../../lib/ecran'
+import { CompteurNenuphars, GrenouilleHabillee } from '../../components/Recompenses'
+import { IMAGE_NENUPHAR } from '../../lib/boutique'
 
 interface Props {
   patient: Patient
@@ -51,14 +52,14 @@ export function AccueilMobile(props: Props) {
           <strong>Bonjour {patient.prenom}</strong>
           <span>{now.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} · {fmtHeure(now)}</span>
         </div>
-        <span className="marque m-marque">Rainette</span>
+        <CompteurNenuphars lien />
       </header>
 
       {/* Ce qu'il faut faire maintenant, avec la grenouille. */}
       <CarteAction {...props} />
 
       {/* Accès rapides (version allégée : seulement « Je me sens bloqué(e) »). */}
-      <div className={`m-tuiles ${TELEPHONE_LEGER ? 'une' : ''}`}>
+      <div className="m-tuiles">
         <button className="m-tuile" onClick={() => navigate('/patient/test?moment=demande')}>
           <span className="m-tuile-icone rouge"><IconeCamera taille={26} /></span>
           Je me sens bloqué(e)
@@ -69,6 +70,10 @@ export function AccueilMobile(props: Props) {
             Signaler une chute
           </button>
         )}
+        <button className="m-tuile" onClick={() => navigate('/patient/boutique')}>
+          <span className="m-tuile-icone vert"><img src={IMAGE_NENUPHAR} alt="" /></span>
+          Boutique
+        </button>
       </div>
 
       {TELEPHONE_LEGER && (<>
@@ -173,7 +178,7 @@ function CarteAction({ patient, j, prises, confirmation, onConfirmer, onAnnulerC
         <span>{sousTitre}</span>
         {bouton}
       </div>
-      <Grenouille pose={pose} hauteur={118} className="m-carte-grenouille" />
+      <GrenouilleHabillee pose={pose} hauteur={118} className="m-carte-grenouille" />
     </div>
   )
 }

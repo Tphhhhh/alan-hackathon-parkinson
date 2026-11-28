@@ -506,3 +506,48 @@ body.sans-defilement .p-page { flex: 1; min-height: 0; display: flex; flex-direc
 .m-compte-ligne strong { font-size: 15px; font-weight: 600; }
 .m-confidentialite { margin-top: 18px; padding: 14px 16px; font-size: 14px; color: var(--encre-douce); background: var(--accent-clair); border-color: #d8e9c8; }
 .m-lien-demo { display: block; margin: 18px auto 0; border: 0; background: none; color: var(--encre-douce); font-size: 14px; text-decoration: underline; cursor: pointer; }
+
+/* ---------- Gamification : nénuphars et boutique de tenues ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.compteur-nenuphars { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; border-radius: 999px; background: #fff; border: 1px solid #e3efd2; box-shadow: 0 2px 8px rgba(47, 107, 42, 0.12); color: var(--accent-fonce); font-size: 17px; text-decoration: none; }
+.compteur-nenuphars img { width: 28px; height: 28px; }
+.compteur-nenuphars b.rebond { display: inline-block; animation: nenuphar-rebond .6s ease-out; }
+@keyframes nenuphar-rebond { 30% { transform: scale(1.45); color: var(--grenouille); } }
+.m-tuile-icone.vert img { width: 34px; height: 34px; }
+
+/* Pendant le test : à chaque pincée comptée, un petit nénuphar à moitié transparent monte depuis les doigts. */
+.p-camera .nenuphar-envol { position: absolute; z-index: 3; display: flex; align-items: center; gap: 2px; pointer-events: none; transform: translate(-50%, -50%); animation: nenuphar-envol 1.1s ease-out forwards; }
+.p-camera .nenuphar-envol img { width: 54px; height: 54px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .25)); }
+.p-camera .nenuphar-envol span { color: #fff; font-weight: 800; font-size: 22px; text-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+@keyframes nenuphar-envol {
+  0% { transform: translate(-50%, -50%) scale(.5); opacity: 0; }
+  15% { opacity: .65; }
+  100% { transform: translate(-50%, -260%) scale(1.05); opacity: 0; }
+}
+.p-camera .compteur { display: flex; align-items: center; gap: 6px; }
+.p-camera .compteur img { width: 1.4em; height: 1.4em; }
+
+/* Écran « Bravo » : nénuphars gagnés */
+.gain-nenuphars { display: grid; justify-items: center; gap: 2px; font-size: 26px; font-weight: 800; color: var(--accent); animation: nenuphar-rebond .8s ease-out .2s both; }
+.gain-nenuphars img { width: 64px; height: 64px; }
+.gain-nenuphars span { font-size: 16px; font-weight: 500; color: var(--encre-douce); }
+
+/* Boutique */
+.b-page { padding: 46px 16px 32px; max-width: 760px; margin: 0 auto; width: 100%; font-size: 15px; background: linear-gradient(#e6f2d4 0, var(--fond) 260px); min-height: 100vh; }
+.b-haut { display: flex; justify-content: space-between; align-items: center; }
+.b-vitrine { margin-top: 10px; display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 24px; background: #fff; box-shadow: 0 4px 14px rgba(30, 45, 34, 0.06); }
+.b-vitrine h1 { font-size: 22px; }
+.b-vitrine p { color: var(--encre-douce); margin-top: 4px; }
+.b-vitrine .b-fete { animation: b-fete .9s ease-out; }
+@keyframes b-fete { 0% { transform: scale(.6) rotate(-8deg); } 60% { transform: scale(1.12) rotate(4deg); } 100% { transform: none; } }
+.b-grille { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.b-tenue { display: grid; justify-items: center; gap: 6px; padding: 12px 10px 14px; border-radius: 20px; background: #fff; border: 2px solid transparent; box-shadow: 0 4px 14px rgba(30, 45, 34, 0.06); }
+.b-tenue > img { height: 120px; width: auto; max-width: 100%; object-fit: contain; }
+.b-tenue.verrou > img { filter: grayscale(.7); opacity: .55; }
+.b-tenue.portee { border-color: var(--grenouille); background: #f4faea; }
+.b-tenue strong { font-size: 16px; }
+.b-bouton { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; padding: 8px 14px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; box-shadow: 0 4px 12px rgba(47, 107, 42, 0.25); }
+.b-bouton.secondaire { background: #fff; color: var(--accent); border: 2px solid var(--accent); box-shadow: none; }
+.b-bouton img, .b-etat img { width: 20px; height: 20px; }
+.b-etat { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font-size: 14px; font-weight: 600; color: var(--encre-douce); }
+.b-tenue.portee .b-etat { color: var(--accent); }

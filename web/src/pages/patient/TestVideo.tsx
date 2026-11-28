@@ -8,6 +8,8 @@ import type { EnregistrementMain } from '../../model'
 import { EtapesGeste, GesteAnime, Grenouille } from '../../components/Mascotte'
 import { TraceMain } from '../../components/TraceMain'
 import type { EtatMain } from '../../components/TraceMain'
+import { gagnerNenuphars, IMAGE_NENUPHAR, NENUPHARS_PAR_MAIN, useBoutique } from '../../lib/boutique'
+import { GrenouilleHabillee } from '../../components/Recompenses'
 
 /** Durée fixe d'une main si le suivi en direct ne marche pas (serveur du modèle arrêté). */
 const DUREE_MAIN_MS = 10_000
@@ -30,7 +32,7 @@ type Etape =
   | { type: 'compte'; main: 'droite' | 'gauche'; n: number }
   | { type: 'rec'; main: 'droite' | 'gauche'; progression: number }
   | { type: 'analyse' }
-  | { type: 'fini' }
+  | { type: 'fini'; gain: number }  // gain : nénuphars gagnés pendant ce test
   | { type: 'qualite' }
   | { type: 'erreur'; message: string }
 
@@ -68,10 +70,15 @@ export function TestVideo() {
   const forcerRef = useRef(false)
   const [secours, setSecours] = useState(false)
   const enCoursRef = useRef(false)
-  const surTapotement = () => {
-    if (!enRecRef.current) return
+  // Nénuphars gagnés pendant ce test : une pincée = un nénuphar, jusqu'à 10 par main.
+  const gainRef = useRef(0)
+  const { nenuphars } = useBoutique()
+  /** Renvoie vrai si la pincée rapporte un nénuphar : TraceMain le fait alors s'envoler. */
+  const surTapotement = (): boolean => {
+    if (!enRecRef.current) return false
     tapotementsRef.current.push(performance.now())
     setTapotements(tapotementsRef.current.length)
+    return tapotementsRef.current.length <= NENUPHARS_PAR_MAIN
   }
 
   const couperCamera = () => {
@@ -162,7 +169,8 @@ export function TestVideo() {
         details: r.details, parMain: r.parMain, source: MODELE_REEL ? 'modele' : 'simule',
         ecartPrevuMin: ecartHeurePrevue(lireEtat(), patient, moment, now),
       })
-      setEtape({ type: 'fini' })
+      gagnerNenuphars(gainRef.current)
+      setEtape({ type: 'fini', gain: gainRef.current })
     } catch {
       setEtape({ type: 'erreur', message: "L'analyse de la vidéo a échoué." })
     }
@@ -186,6 +194,7 @@ export function TestVideo() {
   const lancer = async () => {
     if (enCoursRef.current) return
     enCoursRef.current = true
+    gainRef.current = 0
     const enregistrements: EnregistrementMain[] = []
     try {
       for (const main of ['droite', 'gauche'] as const) {
@@ -196,6 +205,8 @@ export function TestVideo() {
           await pause(1000)
         }
         enregistrements.push(await enregistrer(main))
+        // Sans suivi en direct (pincées non comptées), la main terminée rapporte quand même ses 10 nénuphars.
+        gainRef.current += suiviPretRef.current ? Math.min(tapotementsRef.current.length, NENUPHARS_PAR_MAIN) : NENUPHARS_PAR_MAIN
       }
       await terminer(enregistrements)
     } catch {
@@ -253,6 +264,7 @@ export function TestVideo() {
                 nenuphar={etape.type === 'compte' || etape.type === 'rec'} onPret={surPret} onTapotement={surTapotement} onEtatMain={surEtatMain} />
               {etape.type === 'rec' && suiviPret && (
                 <div className="compteur" aria-live="polite">
+                  <img src={IMAGE_NENUPHAR} alt="" aria-hidden="true" />
                   <b>{Math.min(tapotements, OBJECTIF_TAPOTEMENTS)}</b> / {OBJECTIF_TAPOTEMENTS}
                 </div>
               )}
@@ -291,10 +303,17 @@ export function TestVideo() {
 
         {etape.type === 'fini' && (
           <div className="p-carte p-centre p-etat">
-            <Grenouille pose="coucou" hauteur={HAUTEUR_GRENOUILLE_ETAT} />
+            <GrenouilleHabillee pose="coucou" hauteur={HAUTEUR_GRENOUILLE_ETAT} />
             <h2 className="p-h2">Bravo, c'est enregistré !</h2>
+            {etape.gain > 0 && (
+              <p className="gain-nenuphars">
+                <img src={IMAGE_NENUPHAR} alt="" aria-hidden="true" /> +{etape.gain} nénuphars
+                <span>Vous en avez {nenuphars}</span>
+              </p>
+            )}
             <p style={{ color: 'var(--encre-douce)' }}>Votre neurologue verra le résultat avec vos autres vidéos.</p>
             <button className="p-btn principal grand" onClick={() => navigate('/patient')}>Terminer</button>
+            {etape.gain > 0 && <button className="p-btn grand" onClick={() => navigate('/patient/boutique')}>Voir la boutique</button>}
           </div>
         )}
 
