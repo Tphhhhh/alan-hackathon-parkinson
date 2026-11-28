@@ -1,0 +1,244 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import type { Moment } from '../../types'
+import { LIBELLES_MOMENT } from '../../lib/protocole'
+import { ajouterMesure, lireEtat, maintenant, minutesDepuisDernierePrise, uid, useEtat } from '../../lib/store'
+import { analyser, MODELE_REEL } from '../../model'
+import type { EnregistrementMain } from '../../model'
+import { EtapesGeste, Grenouille } from '../../components/Mascotte'
+
+const DUREE_MAIN_MS = 10_000
+const MOMENTS: Moment[] = ['reveil', 'pic_matin', 'fin_dose', 'pic_aprem', 'demande']
+
+type Etape =
+  | { type: 'intro' }
+  | { type: 'repas' }
+  | { type: 'camera' }
+  | { type: 'compte'; main: 'droite' | 'gauche'; n: number }
+  | { type: 'rec'; main: 'droite' | 'gauche'; progression: number }
+  | { type: 'analyse' }
+  | { type: 'fini' }
+  | { type: 'qualite' }
+  | { type: 'erreur'; message: string }
+
+function typeVideo(): string {
+  const candidats = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
+  return candidats.find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) ?? ''
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+export function TestVideo() {
+  const e = useEtat()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const momentParam = params.get('moment') as Moment | null
+  const moment: Moment = momentParam && MOMENTS.includes(momentParam) ? momentParam : 'demande'
+  const patient = e.patients.find((p) => p.id === e.patientConnecte) ?? null
+
+  const [etape, setEtape] = useState<Etape>({ type: 'intro' })
+  const [repas, setRepas] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const fluxRef = useRef<MediaStream | null>(null)
+  const annuleRef = useRef(false)
+
+  const couperCamera = () => {
+    fluxRef.current?.getTracks().forEach((t) => t.stop())
+    fluxRef.current = null
+  }
+
+  useEffect(() => {
+    annuleRef.current = false
+    return () => {
+      annuleRef.current = true
+      couperCamera()
+    }
+  }, [])
+
+  // Rattache le flux à l'élément vidéo dès qu'il est affiché.
+  useEffect(() => {
+    if (videoRef.current && fluxRef.current && videoRef.current.srcObject !== fluxRef.current) {
+      videoRef.current.srcObject = fluxRef.current
+      videoRef.current.play().catch(() => undefined)
+    }
+  })
+
+  if (!patient) return <Navigate to="/patient" replace />
+
+  const ouvrirCamera = async () => {
+    try {
+      const flux = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
+      })
+      fluxRef.current = flux
+      setEtape({ type: 'camera' })
+    } catch {
+      setEtape({ type: 'erreur', message: "L'accès à la caméra a été refusé ou aucune caméra n'est disponible." })
+    }
+  }
+
+  const enregistrer = (main: 'droite' | 'gauche'): Promise<EnregistrementMain> =>
+    new Promise((resoudre, rejeter) => {
+      const flux = fluxRef.current
+      if (!flux) return rejeter(new Error('caméra fermée'))
+      const mimeType = typeVideo()
+      const rec = new MediaRecorder(flux, mimeType ? { mimeType } : undefined)
+      const morceaux: Blob[] = []
+      const debut = performance.now()
+      rec.ondataavailable = (ev) => ev.data.size && morceaux.push(ev.data)
+      rec.onstop = () => resoudre({
+        main, video: new Blob(morceaux, { type: rec.mimeType || mimeType }), mimeType: rec.mimeType || mimeType,
+        dureeMs: Math.round(performance.now() - debut),
+      })
+      rec.onerror = () => rejeter(new Error('enregistrement impossible'))
+      rec.start(500)
+      const id = setInterval(() => {
+        const ecoule = performance.now() - debut
+        if (annuleRef.current) { clearInterval(id); rec.stop(); return }
+        setEtape({ type: 'rec', main, progression: Math.min(1, ecoule / DUREE_MAIN_MS) })
+        if (ecoule >= DUREE_MAIN_MS) { clearInterval(id); rec.stop() }
+      }, 100)
+    })
+
+  const terminer = async (enregistrements: EnregistrementMain[]) => {
+    couperCamera()
+    setEtape({ type: 'analyse' })
+    const now = maintenant()
+    const minutes = minutesDepuisDernierePrise(lireEtat(), patient.id, now)
+    try {
+      const r = await analyser(enregistrements, { moment, minutesDepuisPrise: minutes, repas })
+      if (annuleRef.current) return
+      if (r.confiance < 0.5) { setEtape({ type: 'qualite' }); return }
+      ajouterMesure({
+        id: uid(), patientId: patient.id, heure: now.toISOString(), moment, minutesDepuisPrise: minutes, repas,
+        score: Math.round(r.score * 10) / 10, confiance: r.confiance, mouvementsInvolontaires: r.mouvementsInvolontaires,
+        details: r.details, source: MODELE_REEL ? 'modele' : 'simule',
+      })
+      setEtape({ type: 'fini' })
+    } catch {
+      setEtape({ type: 'erreur', message: "L'analyse de la vidéo a échoué." })
+    }
+    // La vidéo n'est ni stockée ni envoyée : les Blob sont libérés ici.
+  }
+
+  const lancer = async () => {
+    const enregistrements: EnregistrementMain[] = []
+    try {
+      for (const main of ['droite', 'gauche'] as const) {
+        for (let n = 3; n > 0; n--) {
+          if (annuleRef.current) return
+          setEtape({ type: 'compte', main, n })
+          await pause(1000)
+        }
+        enregistrements.push(await enregistrer(main))
+      }
+      await terminer(enregistrements)
+    } catch {
+      couperCamera()
+      setEtape({ type: 'erreur', message: "L'enregistrement de la vidéo a échoué." })
+    }
+  }
+
+  const surCamera = etape.type === 'camera' || etape.type === 'compte' || etape.type === 'rec'
+  const nomMain = (m: 'droite' | 'gauche') => (m === 'droite' ? 'Main droite' : 'Main gauche')
+
+  return (
+    <div className="p-page">
+      <div className="p-col" style={{ maxWidth: surCamera ? 920 : 720, paddingTop: 22 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+          <Link to="/patient" className="p-btn">← Retour</Link>
+          <span className="p-puce">{LIBELLES_MOMENT[moment]}</span>
+        </div>
+
+        {etape.type === 'intro' && (
+          <div className="p-carte" style={{ display: 'grid', gap: 18 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <Grenouille pose="ok-profil" hauteur={150} />
+              <div>
+                <h1 className="p-h2">Test de 30 secondes</h1>
+                <p style={{ color: 'var(--encre-douce)' }}>Faites comme moi, d'abord avec la main droite, puis avec la gauche.</p>
+              </div>
+            </div>
+            <EtapesGeste />
+            <p style={{ fontSize: 21 }}>Tapotez le <strong>pouce contre l'index 10 fois</strong>, aussi <strong>vite</strong> et aussi <strong>grand</strong> que possible.</p>
+            <p style={{ color: 'var(--encre-douce)', fontSize: 18 }}>Posez l'appareil, asseyez-vous face à la caméra. La vidéo est effacée après l'analyse : seul le résultat est envoyé à votre neurologue.</p>
+            <button className="p-btn principal grand" onClick={() => setEtape({ type: 'repas' })}>C'est parti</button>
+          </div>
+        )}
+
+        {etape.type === 'repas' && (
+          <div className="p-carte" style={{ display: 'grid', gap: 22 }}>
+            <h2 className="p-h2">Avez-vous mangé dans l'heure qui précède ?</h2>
+            <div className="p-choix">
+              <button onClick={() => { setRepas(true); ouvrirCamera() }}>Oui</button>
+              <button onClick={() => { setRepas(false); ouvrirCamera() }}>Non</button>
+            </div>
+          </div>
+        )}
+
+        {surCamera && (
+          <div style={{ display: 'grid', gap: 18 }}>
+            <div className="p-camera">
+              <video ref={videoRef} muted playsInline />
+              <div className="cadre" />
+              {etape.type === 'camera' && <div className="bandeau">Placez votre main droite dans le cadre</div>}
+              {etape.type === 'compte' && (
+                <>
+                  <div className="bandeau">{nomMain(etape.main)} : préparez-vous</div>
+                  <div className="compte">{etape.n}</div>
+                </>
+              )}
+              {etape.type === 'rec' && (
+                <>
+                  <div className="bandeau">{nomMain(etape.main)} : pouce contre index, vite et grand</div>
+                  <div className="rec">Enregistrement</div>
+                  <div className="progression" style={{ width: `${etape.progression * 100}%` }} />
+                </>
+              )}
+              <img className="mini" src="/mascotte/main-2.webp" alt="" aria-hidden="true" />
+            </div>
+            {etape.type === 'camera' && (
+              <button className="p-btn principal grand" onClick={lancer}>Je suis prêt(e), on commence</button>
+            )}
+          </div>
+        )}
+
+        {etape.type === 'analyse' && (
+          <div className="p-carte p-centre" style={{ padding: 40 }}>
+            <Grenouille pose="ok-profil" hauteur={150} />
+            <h2 className="p-h2">Je regarde votre vidéo…</h2>
+            <p style={{ color: 'var(--encre-douce)' }}>Quelques secondes.</p>
+          </div>
+        )}
+
+        {etape.type === 'fini' && (
+          <div className="p-carte p-centre" style={{ padding: 36 }}>
+            <Grenouille pose="coucou" hauteur={220} />
+            <h2 className="p-h2">Bravo, c'est enregistré !</h2>
+            <p style={{ color: 'var(--encre-douce)' }}>Votre neurologue verra le résultat avec vos autres vidéos.</p>
+            <button className="p-btn principal grand" onClick={() => navigate('/patient')}>Terminer</button>
+          </div>
+        )}
+
+        {etape.type === 'qualite' && (
+          <div className="p-carte p-centre" style={{ padding: 32 }}>
+            <Grenouille pose="montre" hauteur={150} />
+            <h2 className="p-h2">Je n'ai pas bien vu votre main</h2>
+            <p style={{ color: 'var(--encre-douce)' }}>Essayez avec plus de lumière, la main bien dans le cadre et l'appareil posé.</p>
+            <button className="p-btn principal grand" onClick={ouvrirCamera}>Recommencer</button>
+          </div>
+        )}
+
+        {etape.type === 'erreur' && (
+          <div className="p-carte" style={{ display: 'grid', gap: 16 }}>
+            <h2 className="p-h2">La caméra ne répond pas</h2>
+            <p>{etape.message}</p>
+            <p style={{ color: 'var(--encre-douce)', fontSize: 18 }}>Autorisez la caméra (icône à gauche de l'adresse du site), puis réessayez.</p>
+            <button className="p-btn principal grand" onClick={ouvrirCamera}>Réessayer</button>
+            {!MODELE_REEL && <button className="p-btn grand" onClick={() => terminer([])}>Simuler le test (démo)</button>}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
