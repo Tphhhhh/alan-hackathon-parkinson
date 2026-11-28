@@ -79,6 +79,9 @@ function generer(c: Config, maintenant: Date) {
   return { prises, mesures }
 }
 
+/** Longueur de l'historique de démo, en jours (≈ 6 mois). */
+const HISTORIQUE = 182
+
 export function creerEtatDemo(maintenant: Date): EtatApp {
   const aujourdhui = debutJour(maintenant)
   const rdvJeanne = ajouterJours(aujourdhui, 4)
@@ -89,7 +92,7 @@ export function creerEtatDemo(maintenant: Date): EtatApp {
     id: 'jeanne-martin', code: 'JM4K2P', prenom: 'Jeanne', nom: 'Martin', anneeNaissance: 1959, anneeDiagnostic: 2019,
     traitement: [{ nom: 'Modopar (lévodopa/bensérazide)', dose: '125 mg × 4 par jour' }, { nom: 'Azilect (rasagiline)', dose: '1 mg le matin' }],
     horaires: ['08:00', '12:00', '16:00', '20:00'], prochainRdv: rdvJeanne.toISOString(), joursEntretien: [1, 3, 5],
-    changementsTraitement: [], creeLe: ajouterJours(aujourdhui, -36).toISOString(),
+    changementsTraitement: [], creeLe: ajouterJours(aujourdhui, -HISTORIQUE - 2).toISOString(),
     profil: {
       telephone: '06 12 34 56 78', email: 'jeanne.martin@exemple.fr', adresse: '12 rue des Lilas, 69003 Lyon',
       neurologue: 'Dr Claire Moreau', medecinTraitant: 'Dr Antoine Leroy', pharmacie: 'Pharmacie du Parc, Lyon 3e',
@@ -100,36 +103,40 @@ export function creerEtatDemo(maintenant: Date): EtatApp {
     id: 'marie-dubois', code: 'MD7Q3X', prenom: 'Marie', nom: 'Dubois', anneeNaissance: 1954, anneeDiagnostic: 2021,
     traitement: [{ nom: 'Sinemet (lévodopa/carbidopa)', dose: '100 mg × 3 par jour' }],
     horaires: ['08:00', '13:00', '19:00'], prochainRdv: ajouterJours(aujourdhui, 75).toISOString(), joursEntretien: [2, 4],
-    changementsTraitement: [], creeLe: ajouterJours(aujourdhui, -29).toISOString(),
+    changementsTraitement: [], creeLe: ajouterJours(aujourdhui, -HISTORIQUE - 2).toISOString(),
   }
   const paul: Patient = {
     id: 'paul-lefevre', code: 'PL9T5R', prenom: 'Paul', nom: 'Lefèvre', anneeNaissance: 1963, anneeDiagnostic: 2016,
     traitement: [{ nom: 'Modopar (lévodopa/bensérazide)', dose: '125 mg × 5 par jour' }, { nom: 'Ropinirole LP', dose: '8 mg le soir' }],
     horaires: ['07:00', '10:00', '13:00', '16:00', '19:00'], prochainRdv: ajouterJours(aujourdhui, 48).toISOString(),
-    joursEntretien: [1, 4], changementsTraitement: [], creeLe: ajouterJours(aujourdhui, -29).toISOString(),
+    joursEntretien: [1, 4], changementsTraitement: [], creeLe: ajouterJours(aujourdhui, -HISTORIQUE - 2).toISOString(),
   }
 
-  // Jeanne : l'effet de chaque prise raccourcit et le réveil se dégrade. Phase intensive avant son rendez-vous.
+  // Jeanne (la patiente de l'app téléphone) : STABLE et en bonne forme sur 6 mois. Notes basses, comme celles
+  // que donne le vrai modèle sur une personne sans symptôme : la vidéo filmée pendant la démo reste cohérente.
+  // Semaine renforcée avant son rendez-vous (4 vidéos par jour), sans alerte.
   const dJeanne = generer({
-    patient: jeanne, joursHistorique: 35, graine: 11,
-    profilDebut: { off: 1.9, on: 0.8, delaiMin: 40, dureeEffetMin: 230 },
-    profilFin: { off: 2.75, on: 1.5, delaiMin: 40, dureeEffetMin: 150 },
+    patient: jeanne, joursHistorique: HISTORIQUE, graine: 11,
+    profilDebut: { off: 0.95, on: 0.35, delaiMin: 35, dureeEffetMin: 300 },
+    profilFin: { off: 0.95, on: 0.35, delaiMin: 35, dureeEffetMin: 300 },
     joursIntensifs: [-3, -2, -1],
-    demandes: [[-20, 200], [-6, 175], [-4, 170], [-3, 185], [-2, 175], [-1, 165]],
+    demandes: [],
   }, maintenant)
   // Marie : stable, bonne réponse.
   const dMarie = generer({
-    patient: marie, joursHistorique: 28, graine: 23,
+    patient: marie, joursHistorique: HISTORIQUE, graine: 23,
     profilDebut: { off: 1.4, on: 0.5, delaiMin: 40, dureeEffetMin: 260 },
-    profilFin: { off: 1.5, on: 0.6, delaiMin: 40, dureeEffetMin: 250 },
+    profilFin: { off: 1.45, on: 0.55, delaiMin: 40, dureeEffetMin: 255 },
     joursIntensifs: [], demandes: [],
   }, maintenant)
-  // Paul : stade plus avancé, une chute signalée hier.
+  // Paul : le patient qui SE DÉGRADE sur 6 mois. La note au réveil monte, la prise améliore de moins en moins,
+  // son effet s'épuise plus tôt, il filme de plus en plus de vidéos « je me sens bloqué(e) », et il a chuté hier.
   const dPaul = generer({
-    patient: paul, joursHistorique: 28, graine: 37,
-    profilDebut: { off: 2.7, on: 1.2, delaiMin: 45, dureeEffetMin: 150 },
-    profilFin: { off: 2.8, on: 1.3, delaiMin: 45, dureeEffetMin: 140 },
-    joursIntensifs: [], demandes: [[-9, 150]],
+    patient: paul, joursHistorique: HISTORIQUE, graine: 37,
+    profilDebut: { off: 1.7, on: 0.6, delaiMin: 40, dureeEffetMin: 210 },
+    profilFin: { off: 2.9, on: 1.9, delaiMin: 50, dureeEffetMin: 120 },
+    joursIntensifs: [-2, -1],
+    demandes: [[-120, 150], [-60, 140], [-30, 130], [-12, 120], [-6, 115], [-4, 110], [-3, 120], [-2, 105], [-1, 110]],
   }, maintenant)
 
   const hier = ajouterJours(aujourdhui, -1)

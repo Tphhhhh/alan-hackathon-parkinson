@@ -9,7 +9,8 @@ import { LIBELLES_DETAILS } from '../../lib/courbe'
 import { MODELE_REEL } from '../../model'
 import { ajouterJours, cleJour, debutJour, fmtDate, fmtDateCourte, fmtDateLongue, fmtDuree, fmtHeure, memeJour } from '../../lib/temps'
 import { age, EnteteSoignant, fr1, PastillePhase } from './commun'
-import { GraphiqueJournee, GraphiqueTendance, LegendeJournee } from './Graphiques'
+import { GraphiqueJournee, LegendeJournee } from './Graphiques'
+import { EvolutionPatient } from './Evolution'
 
 export function FichePatient() {
   const { id } = useParams()
@@ -123,11 +124,15 @@ function Fiche({ patient }: { patient: Patient }) {
         </div>
 
         <div className="carte">
-          <p className="titre-section">Évolution : avant et après la 1re prise</p>
+          <p className="titre-section">Évolution</p>
           {lesSessions.length >= 2
-            ? <GraphiqueTendance sessions={lesSessions} />
+            ? <EvolutionPatient sessions={lesSessions} now={now} />
             : <p className="discret">Il faut au moins 2 sessions.</p>}
-          <p className="discret petit">L'écart entre les deux courbes mesure la réponse à la dose. La courbe du réveil suit l'avancée de la maladie.</p>
+          <p className="discret petit">
+            La note au réveil (avant la 1re prise) suit l'avancée de la maladie ; l'écart avec la note 1 h après mesure la réponse à la dose.
+            Verdict « dégradation » seulement si la pente est positive et significative (intervalle de confiance à 95 % au-dessus de 0)
+            et supérieure à {'0,05'} point par mois. Les vidéos filmées hors horaire sont exclues.
+          </p>
         </div>
 
         <div className="grille-2">

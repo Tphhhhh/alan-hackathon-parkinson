@@ -150,3 +150,66 @@ input, select, textarea { font: inherit; color: inherit; }
 .telephone { position: relative; width: 390px; height: 844px; max-height: calc(100vh - 100px); border-radius: 54px; border: 14px solid #1b1f1d; background: #1b1f1d; box-shadow: 0 30px 80px rgba(30, 45, 34, 0.35), inset 0 0 0 2px #3a403c; overflow: hidden; box-sizing: content-box; }
 .telephone iframe { width: 100%; height: 100%; border: 0; border-radius: 40px; background: var(--fond); display: block; }
 .telephone-encoche { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 110px; height: 30px; border-radius: 20px; background: #1b1f1d; z-index: 2; }
+
+/* ---------- Accueil soignant : molette de sélection + patient choisi ---------- */
+.molette { --pas-molette: 168px; display: flex; align-items: center; gap: 10px; padding: 18px 8px 8px; outline: none; }
+.molette:focus-visible { box-shadow: 0 0 0 3px var(--lime); border-radius: 20px; }
+.molette-fleche { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--trait); background: #fff; font-size: 28px; line-height: 1; color: var(--accent); cursor: pointer; }
+.molette-fleche:disabled { opacity: .3; cursor: default; }
+/* La piste glisse pour que le patient choisi soit toujours au centre de la fenêtre. */
+.molette-fenetre { flex: 1; overflow: hidden; position: relative; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.molette-piste { display: flex; padding-left: calc(50% - var(--pas-molette) / 2); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.molette-patient { flex: none; width: var(--pas-molette); display: grid; justify-items: center; gap: 8px; padding: 6px 0; border: 0; background: none; cursor: pointer; transform: scale(.72); opacity: .55; transition: transform .35s, opacity .35s; }
+.molette-patient.loin { opacity: .25; }
+.molette-patient.choisi { transform: scale(1); opacity: 1; }
+.molette-avatar { position: relative; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; font-weight: 700; color: #fff; background: var(--grenouille); box-shadow: 0 8px 22px rgba(30, 45, 34, .15); }
+.molette-avatar.moyenne { background: var(--orange); }
+.molette-avatar.haute { background: var(--rouge); }
+.molette-patient.choisi .molette-avatar { box-shadow: 0 0 0 5px #fff, 0 0 0 8px var(--lime), 0 10px 26px rgba(30, 45, 34, .2); }
+.molette-badge { position: absolute; top: -2px; right: -2px; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; background: #fff; color: var(--rouge); font-size: 15px; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
+.molette-nom { font-size: 17px; font-weight: 700; color: var(--encre); white-space: nowrap; }
+
+.tb-patient { display: grid; gap: 18px; padding: 26px 28px; }
+.tb-patient-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.tb-patient-tete h2 { font-size: 26px; margin: 0 0 2px; }
+.tb-alertes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tb-alertes li { display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px; background: var(--orange-clair); border-left: 4px solid var(--orange); }
+.tb-alertes li.haute { background: var(--rouge-clair); border-left-color: var(--rouge); }
+.tb-alertes li strong { font-size: 15px; color: var(--orange); }
+.tb-alertes li.haute strong { color: var(--rouge); }
+.tb-alertes li span { font-size: 14px; color: var(--encre-douce); }
+.tb-ras { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--vert-clair); color: var(--vert); font-weight: 600; }
+.tb-patient-bas { display: grid; gap: 24px; }
+.tb-courbe { display: grid; gap: 6px; }
+.tb-chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tb-chiffres div { display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px; background: #faf7f2; border: 1px solid var(--trait); }
+.tb-chiffres span { font-size: 13px; color: var(--encre-douce); }
+.tb-chiffres strong { font-size: 17px; }
+.tb-ouvrir-fiche { justify-self: end; padding: 12px 22px; font-size: 15px; }
+@media (max-width: 900px) { .tb-patient-bas { grid-template-columns: 1fr; } }
+
+/* ---------- Évolution (figure scientifique) ---------- */
+.evo { display: grid; gap: 14px; }
+.evo-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.evo-periodes { display: inline-flex; padding: 4px; border-radius: 12px; background: #f1ece5; gap: 2px; }
+.evo-periodes button { border: 0; background: none; padding: 7px 14px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--encre-douce); cursor: pointer; }
+.evo-periodes button.actif { background: #fff; color: var(--accent); box-shadow: 0 1px 4px rgba(30, 45, 34, .12); }
+.evo-verdict { padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; }
+.evo-verdict.stable { background: var(--vert-clair); color: var(--vert); }
+.evo-verdict.degradation { background: var(--rouge-clair); color: var(--rouge); }
+.evo-verdict.amelioration { background: var(--accent-clair); color: var(--accent); }
+.evo-verdict.insuffisant { background: #eeebe4; color: var(--encre-douce); }
+.evo-corps { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 20px; align-items: start; }
+.evo-legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--encre-douce); padding-left: 8px; }
+.evo-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.evo-legende i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.evo-legende i.trait { width: 18px; height: 3px; border-radius: 2px; background: var(--encre-douce); }
+.evo-legende i.pointille { width: 18px; height: 0; border-top: 2px dashed var(--encre-douce); border-radius: 0; }
+.evo-legende i.zone { width: 18px; height: 10px; border-radius: 2px; background: rgba(139, 147, 140, .2); }
+.evo-stats { margin: 0; display: grid; gap: 10px; }
+.evo-stats > div { padding: 10px 12px; border-radius: 12px; background: #faf7f2; border: 1px solid var(--trait); }
+.evo-stats dt { font-size: 12px; color: var(--encre-douce); }
+.evo-stats dd { margin: 2px 0; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.evo-stats dd span { font-size: 13px; font-weight: 500; color: var(--encre-douce); }
+.evo-stats small { font-size: 11.5px; color: var(--encre-douce); font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .evo-corps { grid-template-columns: 1fr; } }

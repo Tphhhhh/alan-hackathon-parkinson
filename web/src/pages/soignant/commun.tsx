@@ -37,3 +37,36 @@ export const COULEURS_MOMENT: Record<string, string> = {
 }
 
 export const fr1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString('fr-FR', { minimumFractionDigits: 1 })
+
+/**
+ * Mini-courbe d'un patient : note au réveil (avant la 1re prise, gris) et 1 h après (vert), session par session.
+ * Comme les grands graphiques : plus le point est haut, plus le patient est lent (0 = normal, 4 = sévère).
+ */
+export function MiniCourbe({ points, largeur = 180, hauteur = 56 }: {
+  points: { avant: number | null; apres: number | null }[]
+  largeur?: number
+  hauteur?: number
+}) {
+  if (points.length < 2) return <span className="discret petit">Pas assez de vidéos</span>
+  const x = (i: number) => 4 + (i / (points.length - 1)) * (largeur - 8)
+  // Échelle resserrée autour des notes du patient (au moins 1,5 point d'amplitude) pour voir la tendance.
+  const valeurs = points.flatMap((p) => [p.avant, p.apres]).filter((v): v is number => v !== null)
+  const milieu = (Math.min(...valeurs) + Math.max(...valeurs)) / 2
+  const demi = Math.max(0.75, (Math.max(...valeurs) - Math.min(...valeurs)) / 2 + 0.2)
+  const bas = Math.max(0, milieu - demi)
+  const haut = Math.min(4, bas + 2 * demi)
+  const y = (v: number) => 4 + (1 - (Math.min(haut, Math.max(bas, v)) - bas) / (haut - bas)) * (hauteur - 8)
+  const trace = (cle: 'avant' | 'apres') => points
+    .map((p, i) => (p[cle] === null ? null : `${x(i).toFixed(1)},${y(p[cle]!).toFixed(1)}`))
+    .filter(Boolean).join(' ')
+  const dernier = points[points.length - 1]
+  return (
+    <svg width={largeur} height={hauteur} viewBox={`0 0 ${largeur} ${hauteur}`} role="img"
+      aria-label="Évolution des notes au réveil et après la prise">
+      <polyline points={trace('avant')} fill="none" stroke="#8b938c" strokeWidth="2" strokeLinejoin="round" />
+      <polyline points={trace('apres')} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+      {dernier.avant !== null && <circle cx={x(points.length - 1)} cy={y(dernier.avant)} r="3" fill="#8b938c" />}
+      {dernier.apres !== null && <circle cx={x(points.length - 1)} cy={y(dernier.apres)} r="3" fill="var(--accent)" />}
+    </svg>
+  )
+}
