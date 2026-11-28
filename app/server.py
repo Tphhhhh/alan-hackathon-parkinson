@@ -41,6 +41,7 @@ TASKS_VISION = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3"
 VENDOR_FILES = ["vision_bundle.mjs", "wasm/vision_wasm_internal.js", "wasm/vision_wasm_internal.wasm"]
 
 _lock = threading.Lock()
+_STARTED = datetime.now()  # pour /api/status (uptime)
 
 
 def ensure_vendor():
@@ -174,6 +175,26 @@ def api_score(req: ScoreRequest):
 def api_health():
     """Sonde de santé pour le load balancer / les conteneurs : le serveur répond et le modèle est chargé."""
     return {"status": "ok", "model_loaded": score.load_model() is not None}
+
+
+@app.get("/api/status")
+def api_status():
+    """Diagnostic détaillé (l'exploitant regarde ici) : uptime, modèle, volume de l'historique, fichiers locaux présents.
+    Séparé de /api/health dont la réponse minimale et stable est sondée telle quelle par le load balancer."""
+    sessions = 0
+    if SESSIONS.exists():
+        sessions = sum(1 for line in SESSIONS.read_text(encoding="utf-8").splitlines() if line.strip())
+    raw_dir = SESSIONS.parent / "raw"
+    raw = len(list(raw_dir.glob("*.json"))) if raw_dir.exists() else 0
+    return {
+        "status": "ok",
+        "uptime_s": int((datetime.now() - _STARTED).total_seconds()),
+        "model_loaded": score.load_model() is not None,
+        "sessions_enregistrees": sessions,
+        "raw_conservees": raw,
+        "vendor_ok": all((VENDOR / n).exists() for n in VENDOR_FILES),
+        "fichier_sessions": str(SESSIONS),
+    }
 
 
 @app.get("/api/sessions")
