@@ -234,3 +234,14 @@ def test_synthese_deterministe_et_pause_allonge_la_seance():
     assert np.array_equal(a["D_raw"], b["D_raw"]) and a["num_frames"] == b["num_frames"]
     assert a["duration"] == pytest.approx(a["num_frames"] / 30.0)
     assert a["duration"] > c["duration"] + 0.9
+
+
+def test_api_health_repond_ok_pour_les_sondes():
+    """GET /api/health : la sonde du load balancer vérifie que le serveur répond et que le modèle est chargé."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    r = TestClient(server.app).get("/api/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok", "model_loaded": True}
