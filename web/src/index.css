@@ -243,31 +243,24 @@ input, select, textarea { font: inherit; color: inherit; }
 .dernier-test-main span { font-size: 13px; color: var(--encre-douce); }
 .dernier-test-main strong { font-size: 28px; line-height: 1.1; }
 
-/* ---------- Vue médecin de la démo : une seule courbe ---------- */
-.vmd { min-height: 100vh; padding: 16px 32px 24px; max-width: 1240px; margin: 0 auto; display: grid; gap: 18px; align-content: start; }
-.vmd-haut { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
-.vmd-haut h1 { font-size: 30px; }
-.vmd-haut h1 span { font-size: 17px; font-weight: 500; color: var(--encre-douce); margin-left: 8px; }
-.vmd-traitement { font-size: 15px; color: var(--encre-douce); background: #fff; border: 1px solid var(--trait); border-radius: 999px; padding: 6px 14px; }
-.vmd-carte { display: grid; gap: 8px; padding: 16px 24px 18px; }
-.vmd-titre { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.vmd-titre h2 { font-size: 22px; }
-.vmd-titre p { color: var(--encre-douce); font-size: 15px; }
-.vmd-graphique { width: 100%; height: auto; display: block; font-family: inherit; }
-.vmd-axe { font-size: 13px; fill: var(--encre-douce); }
-.vmd-zone { font-size: 14px; font-weight: 700; }
-.vmd-zone.on { fill: var(--vert); }
-.vmd-zone.off { fill: var(--rouge); }
-.vmd-jour { font-size: 15px; font-weight: 600; fill: var(--encre-douce); }
-.vmd-jour.auj { fill: var(--encre); font-weight: 800; }
-.vmd-pouls { fill: none; stroke: var(--rouge); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: vmd-pouls 1.6s ease-out infinite; }
-@keyframes vmd-pouls { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.6); opacity: 0; } }
-.vmd-bulle { animation: vmd-arrivee .5s ease-out; }
-@keyframes vmd-arrivee { from { opacity: 0; transform: translateY(8px); } }
-.vmd-bulle-titre { font-size: 13px; font-weight: 700; fill: var(--rouge); text-transform: uppercase; letter-spacing: .05em; }
-.vmd-bulle-score { font-size: 28px; font-weight: 800; fill: var(--encre); }
-.vmd-bulle-sur { font-size: 15px; font-weight: 600; fill: var(--encre-douce); }
-.vmd-bulle-detail { font-size: 13px; fill: var(--encre-douce); }
-.vmd-legende { display: flex; gap: 22px; flex-wrap: wrap; font-size: 14px; color: var(--encre-douce); }
-.vmd-legende span { display: inline-flex; align-items: center; gap: 6px; }
-.vmd-message { font-size: 16px; padding: 10px 16px; border-radius: 14px; background: var(--orange-clair); color: var(--encre); }
+/* ---------- Vue médecin de la démo : une journée, une courbe, 3 chiffres ---------- */
+.vmd { min-height: 100vh; padding: 18px 24px 24px; max-width: 760px; margin: 0 auto; display: grid; gap: 14px; align-content: start; }
+.vmd-haut h1 { font-size: 26px; color: var(--accent-fonce); }
+.vmd-haut p { color: var(--encre-douce); font-size: 15px; }
+.vmd-carte { background: #fff; border: 1px solid #efe7df; border-radius: 26px; padding: 20px 22px 18px; box-shadow: 0 4px 18px rgba(30, 45, 34, 0.05); display: grid; gap: 6px; }
+.vmd-carte h2 { font-size: 22px; color: #1d3b2a; }
+.vmd-graphique { width: 100%; height: auto; display: block; font-family: inherit; overflow: visible; }
+.vmd-heure { font-size: 15px; font-weight: 700; fill: #3d4a40; }
+.vmd-retard { font-size: 15px; font-weight: 800; fill: #c4553d; }
+.vmd-etiquette { font-size: 14px; font-weight: 800; animation: vmd-arrivee .5s ease-out; }
+.vmd-pouls { fill: none; stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: vmd-pouls 1.6s ease-out infinite; }
+@keyframes vmd-pouls { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes vmd-arrivee { from { opacity: 0; transform: translateY(6px); } }
+.vmd-legende { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 16px; font-weight: 600; color: #2b3a2f; }
+.vmd-legende span { display: inline-flex; align-items: center; gap: 7px; }
+.vmd-legende i { width: 18px; height: 18px; border-radius: 50%; display: inline-block; }
+.vmd-legende i.prevue { border: 2.2px dashed #1d3b2a; }
+.vmd-chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.vmd-chiffres div { background: #fff; border: 1px solid #efe7df; border-radius: 22px; padding: 16px 10px; display: grid; justify-items: center; gap: 4px; text-align: center; }
+.vmd-chiffres strong { font-size: 30px; font-weight: 800; color: #1d3b2a; line-height: 1.1; }
+.vmd-chiffres span { font-size: 15px; color: var(--encre-douce); font-weight: 600; }
