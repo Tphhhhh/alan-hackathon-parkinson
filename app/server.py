@@ -115,6 +115,14 @@ class Context(BaseModel):
 class ScoreRequest(BaseModel):
     session_id: Optional[str] = Field(default=None, max_length=64)  # séance = main droite + main gauche
     hand: Literal["left", "right"]
+
+    @field_validator("session_id")
+    @classmethod
+    def _session_non_vide(cls, v):
+        # une chaîne vide serait enregistrée puis traitée comme absente à la lecture : on la normalise en None
+        if v is not None and not v.strip():
+            return None
+        return v
     mirrored: bool = False
     width: int = Field(gt=0, le=16384)    # aucune webcam ne dépasse 16384 px de large
     height: int = Field(gt=0, le=16384)
@@ -193,6 +201,13 @@ def api_session(session_id: str):
 
 class ExplainRequest(BaseModel):
     session_id: str = Field(max_length=64)
+
+    @field_validator("session_id")
+    @classmethod
+    def _session_non_vide(cls, v):
+        if not v.strip():
+            raise ValueError("session_id ne doit pas être vide")
+        return v
 
 
 @app.post("/api/explain")
