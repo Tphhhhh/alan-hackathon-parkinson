@@ -50,7 +50,7 @@ def facts(rows, previous):
            "ecart_mains": (round(hands["main droite"]["note_sur_10"]
                                  - hands["main gauche"]["note_sur_10"], 1)
                            if len(hands) == 2 else None),  # droite − gauche, positif = droite meilleure
-           "moment": MOMENTS.get(ctx.get("moment"), ctx.get("moment")),
+           "moment": MOMENTS.get(ctx.get("moment")),  # clé inconnue -> None : jamais de clé brute dans le texte
            "derniere_prise": ctx.get("last_dose"), "minutes_depuis_la_prise": ctx.get("minutes_since_dose"),
            "repas_dans_l_heure": ctx.get("meal_last_hour")}
     if previous:
