@@ -8,6 +8,8 @@ mesures de Rochester, note LightGBM. Chaque test est ajouté à data/sessions.js
 """
 import argparse
 import json
+import os
+import re
 import sys
 import threading
 import urllib.request
@@ -25,8 +27,10 @@ from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "model"))
+sys.path.insert(0, str(ROOT / "app"))
 import capture  # noqa: E402
 import score  # noqa: E402
+import explain  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 VENDOR = STATIC / "vendor" / "tasks-vision"
@@ -60,9 +64,13 @@ async def lifespan(app):
 
 app = FastAPI(title="Démo finger tapping", lifespan=lifespan)
 
-# L'app web (web/, Vite sur http://localhost:5173) appelle cette API et charge MediaPipe JS depuis ce serveur :
-# on autorise les autres ports de localhost, et seulement eux.
-app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+# L'app web (web/, Vite sur http://localhost:5173 en local) appelle cette API et charge MediaPipe JS depuis ce
+# serveur : on autorise les autres ports de localhost, plus les origines listées dans ALLOWED_ORIGINS
+# (séparées par des virgules, ex. l'URL publique de l'app web sur Qovery), et seulement elles.
+_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware,
+                   allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?"
+                   + "".join("|" + re.escape(o) for o in _ORIGINS),
                    allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
 
 
@@ -141,6 +149,34 @@ def api_sessions():
                 r["equivalent"] = round(score.equivalent(r["severity"], bundle), 2)
                 r["score10"] = score.score10(r["equivalent"])
     return rows
+
+
+class ExplainRequest(BaseModel):
+    session_id: str = Field(max_length=64)
+
+
+@app.post("/api/explain")
+def api_explain(req: ExplainRequest):
+    """Lecture de la séance en langage simple, par Claude via la passerelle (ou texte modèle sans clé)."""
+    rows = api_sessions()
+    seances = {}
+    for r in rows:  # dernier test réussi de chaque main par séance, même règle que groupSeances() dans la page
+        g = seances.setdefault(r.get("session_id") or r["timestamp"], {})
+        if r.get("ok") or not g.get(r["hand"], {}).get("ok"):
+            g[r["hand"]] = r
+    if req.session_id not in seances:
+        raise HTTPException(404, "séance inconnue")
+    by_time = sorted(seances.items(), key=lambda kv: min(r["timestamp"] for r in kv[1].values()))
+    i = [k for k, _ in by_time].index(req.session_id)
+    current = sorted(by_time[i][1].values(), key=lambda r: r["timestamp"])
+    day = current[0]["timestamp"][:10]
+    previous = None
+    for _, hands in reversed(by_time[:i]):
+        prev = sorted(hands.values(), key=lambda r: r["timestamp"])
+        if prev[0]["timestamp"][:10] == day and any(r.get("ok") for r in prev):
+            previous = prev
+            break
+    return explain.explain(current, previous)
 
 
 @app.get("/api/zones")
