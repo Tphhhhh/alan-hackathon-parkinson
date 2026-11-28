@@ -156,6 +156,8 @@ def template(d):
             s += f", {delai} après la dernière prise"
             if d.get("derniere_prise"):
                 s += f" ({d['derniere_prise']})"
+        elif d.get("derniere_prise"):  # délai inconnu (NaN/texte) mais heure de prise connue : on la cite quand même
+            s += f", dernière prise à {d['derniere_prise']}"
         s += "."
         if d.get("repas_dans_l_heure"):  # même champ que celui exploité par le prompt Claude
             s += " Un repas a eu lieu dans l'heure qui précède le test."
