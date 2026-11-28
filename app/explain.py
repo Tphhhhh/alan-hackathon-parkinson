@@ -149,12 +149,14 @@ def template(d):
     if len(hands) == 2:
         (h1, f1), (h2, f2) = hands.items()
         n1, n2 = f1["note_sur_10"], f2["note_sur_10"]
-        if _num(n1) and _num(n2):  # note manquante (vieille séance) : on ne compare pas
+        if _num(n1) and _num(n2):
             gap = n1 - n2
             if abs(gap) >= ASYM_MIN:
                 s += f" La {h2 if gap > 0 else h1} est nettement plus ralentie ({_fmt(abs(gap))} points d'écart) : c'est elle qui montre le mieux les variations de la journée."
             else:
                 s += " Les deux mains sont proches."
+        else:  # deux mains présentes mais une note manquante (vieille séance) : on le dit au lieu de passer sous silence
+            s += " L'écart entre les mains n'est pas calculable (note manquante pour l'une d'elles)."
     prev = d.get("seance_precedente")
     if prev:
         moves = []
