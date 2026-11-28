@@ -79,13 +79,13 @@ Le navigateur ne calcule rien de définitif : le serveur refait tout le calcul a
 Après chaque séance, la page affiche 3-4 phrases en langage simple : les deux notes, l'écart entre les mains,
 l'évolution depuis la séance précédente du jour (reliée au délai depuis la prise) et ce qui pèse sur la note.
 Le serveur (`app/explain.py`, route `POST /api/explain`) les demande à Claude via la passerelle LiteLLM du hackathon,
-au format Anthropic `/v1/messages`. Seuls les chiffres et le contexte de la séance partent : ni identifiant, ni repère brut.
+avec le SDK Anthropic (`base_url` = la passerelle). Seuls les chiffres et le contexte de la séance partent : ni identifiant, ni repère brut.
 
 | Variable | Rôle |
 |---|---|
-| `LLM_GATEWAY_URL` | URL de la passerelle, ex. `https://ze800a795-zaa24ca99-gtw.qovery.dev` |
-| `LLM_API_KEY` | clé de la passerelle (secret) |
-| `LLM_MODEL` | modèle côté passerelle, défaut `claude-haiku-5-5` |
+| `HACKATHON_AI_BASE_URL` | URL de la passerelle, ex. `https://ze800a795-zaa24ca99-gtw.qovery.dev` |
+| `HACKATHON_AI_KEY` | clé de la passerelle (secret) |
+| `HACKATHON_AI_MODEL` | modèle côté passerelle, défaut `claude-sonnet` |
 
 Sans clé, ou si la passerelle ne répond pas, la page affiche une « lecture automatique (sans IA) » construite à partir
 des mêmes chiffres : la démo et les environnements de prévisualisation marchent sans secret.

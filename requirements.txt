@@ -8,6 +8,9 @@ mediapipe==1.2.3
 fastapi==0.165.0
 uvicorn[standard]==0.54.0
 
+# Lecture de la séance par Claude via la passerelle du hackathon (app/explain.py)
+anthropic==2.14.0
+
 # Mesures de Rochester + modèle de sévérité
 numpy==2.5.5
 scipy==1.18.1

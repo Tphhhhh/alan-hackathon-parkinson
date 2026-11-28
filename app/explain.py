@@ -1,9 +1,9 @@
 """Lecture d'une séance en langage simple, rédigée par Claude via la passerelle LiteLLM du hackathon.
 
 Configuration (variables d'environnement) :
-    LLM_GATEWAY_URL   ex. https://ze800a795-zaa24ca99-gtw.qovery.dev  (format Anthropic /v1/messages)
-    LLM_API_KEY       clé de la passerelle (secret)
-    LLM_MODEL         nom du modèle côté passerelle, défaut claude-haiku-5-5
+    HACKATHON_AI_BASE_URL   ex. https://ze800a795-zaa24ca99-gtw.qovery.dev  (SDK Anthropic, base_url)
+    HACKATHON_AI_KEY        clé de la passerelle (secret)
+    HACKATHON_AI_MODEL      nom du modèle côté passerelle, défaut claude-sonnet
 
 Sans clé, ou si la passerelle ne répond pas, on renvoie un texte construit à partir des mêmes données
 (source « modèle »), pour que la démo et les environnements de prévisualisation marchent quand même.
@@ -11,8 +11,8 @@ On n'envoie que des chiffres et le contexte de la séance : aucun identifiant ni
 """
 import json
 import os
-import urllib.error
-import urllib.request
+
+import anthropic
 
 HAND = {"right": "main droite", "left": "main gauche"}
 MOMENTS = {"off_matin": "au réveil, avant la prise", "pic_on": "au pic d'effet", "fin_de_dose": "en fin de dose",
@@ -55,9 +55,9 @@ def facts(rows, previous):
 
 def explain(rows, previous):
     data = facts(rows, previous)
-    url, key = os.environ.get("LLM_GATEWAY_URL", "").rstrip("/"), os.environ.get("LLM_API_KEY", "")
+    url, key = os.environ.get("HACKATHON_AI_BASE_URL", "").rstrip("/"), os.environ.get("HACKATHON_AI_KEY", "")
     if url and key:
-        model = os.environ.get("LLM_MODEL", "claude-haiku-5-5")
+        model = os.environ.get("HACKATHON_AI_MODEL", "claude-sonnet")
         try:
             return {"text": _claude(url, key, model, data), "source": "claude", "model": model}
         except Exception as exc:  # passerelle injoignable, clé refusée… : la démo continue avec le texte modèle
@@ -66,17 +66,11 @@ def explain(rows, previous):
 
 
 def _claude(url, key, model, data):
-    body = {"model": model, "max_tokens": 400, "system": SYSTEM,
-            "messages": [{"role": "user", "content": "Résultat de la séance :\n" + json.dumps(data, ensure_ascii=False)}]}
-    req = urllib.request.Request(f"{url}/v1/messages", data=json.dumps(body).encode(), method="POST", headers={
-        "content-type": "application/json", "anthropic-version": "2023-06-01",
-        "x-api-key": key, "authorization": f"Bearer {key}"})
-    try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            out = json.loads(resp.read())
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"HTTP {exc.code} {exc.read()[:120]!r}") from None
-    text = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text").strip()
+    client = anthropic.Anthropic(base_url=url, api_key=key, timeout=25.0, max_retries=1)
+    msg = client.messages.create(
+        model=model, max_tokens=400, system=SYSTEM,
+        messages=[{"role": "user", "content": "Résultat de la séance :\n" + json.dumps(data, ensure_ascii=False)}])
+    text = "".join(b.text for b in msg.content if b.type == "text").strip()
     if not text:
         raise RuntimeError("réponse vide")
     return text
