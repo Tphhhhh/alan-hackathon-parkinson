@@ -32,6 +32,20 @@ score_video("video.mp4", hand="left")       # dict : ok, severity, severity_labe
 score_series({"D_raw": angles, "W_raw": poignets, "num_frames": n, "duration": s})  # repères déjà extraits
 ```
 
+### Contrôles qualité de `score_series`
+
+La note n'est calculée que si le geste est exploitable ; sinon le dict renvoyé vaut `ok: False` avec un champ
+`error` explicite :
+
+- main visible sur au moins **50 %** des images (`MIN_DETECTION_RATE`) ;
+- au moins **5 tapotements** détectés (`MIN_TAPS`) — en dessous, les statistiques de Rochester n'ont plus de sens.
+
+Deux avertissements peuvent accompagner une note calculée (`warnings`) : moins de 10 tapotements détectés, et
+« geste inhabituel » quand au moins 3 mesures sortent de la plage [1 %, 99 %] du jeu d'entraînement
+(`OUT_OF_RANGE_WARN`, détails dans `out_of_range`). `explain()` cite de son côté les facteurs qui tirent la
+note vers le bas (rythme < 65 % de la référence saine, vitesse < 55 %, amplitude < 70 %, baisse d'amplitude
+> `DECREMENT_WARN_DEG` entre les deux moitiés, au moins `STOPS_WARN` pauses), triés du plus marqué au moins marqué.
+
 ## Comment filmer
 
 - Une vidéo par main, 10 tapotements **aussi amples et rapides que possible** (consigne du MDS-UPDRS).
