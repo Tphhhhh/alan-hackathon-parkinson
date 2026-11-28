@@ -90,6 +90,17 @@ avec le SDK Anthropic (`base_url` = la passerelle). Seuls les chiffres et le con
 Sans clé, ou si la passerelle ne répond pas, la page affiche une « lecture automatique (sans IA) » construite à partir
 des mêmes chiffres : la démo et les environnements de prévisualisation marchent sans secret.
 
+## Docker en local
+
+Même image que Qovery, construite et servie en local (port 8000) :
+
+```bash
+docker build -t parkinson-tapping .
+docker run --rm -p 8000:8000 -v "$PWD/data:/app/data" parkinson-tapping   # http://localhost:8000
+```
+
+Le volume `data` conserve les séances entre les redémarrages du conteneur ; sans lui, elles repartent de zéro.
+
 ## Déployer (Qovery)
 
 Le `Dockerfile` construit l'image de la démo (port 8000) : MediaPipe JS et le modèle de main y sont téléchargés à la
