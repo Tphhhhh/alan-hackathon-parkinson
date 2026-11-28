@@ -279,3 +279,16 @@ button.redo { display: block; margin: 10px auto 0; }
   .spinner { animation: none; border-top-color: rgba(255,255,255,.3); }
   #result { transition: none; }
 }
+
+.xy {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 3;
+  font: 600 14px Geist, system-ui, sans-serif;
+  color: #fff;
+  background: rgba(0,0,0,0.45);
+  padding: 4px 10px;
+  border-radius: 8px;
+  pointer-events: none;
+}

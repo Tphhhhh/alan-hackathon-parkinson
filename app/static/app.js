@@ -44,6 +44,7 @@ let elapsedTimer = 0;
 let tap = null;
 let lastTs = -1;
 let lastHands = [];
+let lastPinch = null; // {x, y, t, v} en pixels
 const curvePts = [];            // {t, a}
 const tapMarks = [];            // instants des tapotements comptés
 const fpsTimes = [];
@@ -167,6 +168,16 @@ function processFrame(ts) {
   const H = video.videoHeight;
   const sel = pickHand(hands);
   const a = sel ? angleOf(sel.points, W, H) : null;
+  if (sel) {
+    const mx = (sel.raw[4].x + sel.raw[8].x) / 2 * W;
+    const my = (sel.raw[4].y + sel.raw[8].y) / 2 * H;
+    let v = 0;
+    if (lastPinch) {
+      const dt = (ts - lastPinch.t) / 1000;
+      if (dt > 0) v = Math.hypot(mx - lastPinch.x, my - lastPinch.y) / dt;
+    }
+    lastPinch = { x: mx, y: my, t: ts, v };
+  } else lastPinch = null;
 
   draw(hands, sel);
   trackFps(ts);
@@ -253,6 +264,16 @@ function draw(hands, sel) {
     octx.beginPath();
     octx.arc(p[0], p[1], 9, 0, Math.PI * 2);
     octx.fill();
+  }
+  if (lastPinch) {
+    const x = Math.round(lastPinch.x), y = Math.round(lastPinch.y), v = Math.round(lastPinch.v);
+    octx.font = "600 22px Geist, system-ui, sans-serif";
+    octx.fillStyle = "rgba(0,0,0,0.55)";
+    octx.fillText(`x:${x}  y:${y}  v:${v}px/s`, 14, 34);
+    octx.fillStyle = "#fff";
+    octx.fillText(`x:${x}  y:${y}  v:${v}px/s`, 12, 32);
+    const hud = document.getElementById("xy");
+    if (hud) hud.textContent = `x ${x} · y ${y} · vitesse ${v} px/s`;
   }
 }
 
