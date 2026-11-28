@@ -8,8 +8,12 @@ rochester/feature_extraction.py, qui utilisaient l'ancienne API mp.solutions (ab
   - l'angle pouce–poignet–index est calculé en pixels entiers, comme chez eux ;
   - le poignet est normalisé par la distance poignet–base du pouce (THUMB_CMC).
 
-Latéralité : MediaPipe suppose une image en miroir (selfie). Rochester filmait sans miroir, d'où leur inversion
-gauche/droite (t_label). On garde la même convention ; passer mirrored=True pour une vidéo déjà en miroir.
+Latéralité : l'ancienne API supposait une image en miroir (selfie) ; Rochester filmait sans miroir et inversait
+donc les étiquettes (t_label) pour viser la vraie main du sujet. MediaPipe Tasks 1.x a changé de convention :
+« Left and Right handedness correspond to the subject's hands, not the viewer. Passing a horizontally mirrored
+image will invert these outputs » (doc de HandLandmarkerResult, Python et JS). Pour garder l'intention de Rochester
+(la vraie main du sujet), on n'inverse donc plus pour une vidéo sans miroir. Passer mirrored=True sinon.
+À confirmer sur une vraie main : la page live affiche la main reconnue.
 
 Écarts assumés avec l'amont :
   - un vecteur de longueur nulle (deux points dans le même pixel) donne -1 au lieu d'une ZeroDivisionError ;
@@ -59,13 +63,13 @@ def ensure_hand_model():
 
 
 def target_label(hand, mirrored=False):
-    """Étiquette MediaPipe correspondant à la main demandée (convention Rochester : vidéo sans miroir)."""
+    """Étiquette MediaPipe Tasks de la vraie main `hand` du sujet (voir la note sur la latéralité en tête)."""
     hand = hand.lower()
     if hand not in ("left", "right"):
         raise ValueError("hand doit valoir 'left' ou 'right'")
     if mirrored:
-        return hand.capitalize()
-    return {"left": "Right", "right": "Left"}[hand]
+        return {"left": "Right", "right": "Left"}[hand]
+    return hand.capitalize()
 
 
 def pick_hand(hands, label):
@@ -190,6 +194,45 @@ def rochester_input(tracked, hand, mirrored=False):
     """Construit l'entrée de get_final_features() (D_raw, W_raw, num_frames, duration) pour une main."""
     D, W = series_from_frames(tracked["frames"], target_label(hand, mirrored), tracked["width"], tracked["height"])
     return {"D_raw": D, "W_raw": W, "num_frames": tracked["num_frames"], "duration": tracked["duration"]}
+
+
+LIVE_FPS = 30.0        # Rochester : webcams à 30 images/s en moyenne
+LIVE_MAX_GAP_S = 0.12  # au-delà, on ne comble pas un trou entre deux images valides
+
+
+def rochester_input_from_live(frames, timestamps_ms, width, height, hand, mirrored=False, fps=LIVE_FPS):
+    """Entrée de get_final_features() à partir de repères calculés en direct (navigateur).
+
+    Le navigateur ne traite pas les images à cadence fixe. Les mesures de Rochester supposent une durée d'image
+    constante (durée / nombre d'images) : on rééchantillonne donc l'angle et le poignet sur une grille régulière
+    à `fps`, par interpolation linéaire entre deux images valides proches. Sans ça, une image dupliquée
+    donnerait une vitesse nulle et de faux « arrêts ».
+    """
+    D, W = series_from_frames(frames, target_label(hand, mirrored), width, height)
+    t = (np.asarray(timestamps_ms, dtype=float) - timestamps_ms[0]) / 1000.0
+    if len(t) < 2 or np.any(np.diff(t) <= 0):
+        raise ValueError("horodatages absents ou non croissants")
+    valid = D != NOT_FOUND
+    Wx = np.array([w[0] for w in W], dtype=float)
+    Wy = np.array([w[1] for w in W], dtype=float)
+
+    grid = np.arange(0.0, t[-1] + 1e-9, 1.0 / fps)
+    D_out, W_out = [], []
+    for g in grid:
+        j = int(np.searchsorted(t, g))
+        if j < len(t) and abs(t[j] - g) < 1e-9:      # image pile sur la grille
+            i0 = i1 = j
+        else:
+            i0, i1 = max(j - 1, 0), min(j, len(t) - 1)
+        if valid[i0] and valid[i1] and (t[i1] - t[i0]) <= LIVE_MAX_GAP_S:
+            a = 0.0 if i1 == i0 else (g - t[i0]) / (t[i1] - t[i0])
+            D_out.append(D[i0] + a * (D[i1] - D[i0]))
+            W_out.append((Wx[i0] + a * (Wx[i1] - Wx[i0]), Wy[i0] + a * (Wy[i1] - Wy[i0])))
+        else:
+            D_out.append(NOT_FOUND)
+            W_out.append((NOT_FOUND, NOT_FOUND))
+    return {"D_raw": np.asarray(D_out, dtype=float), "W_raw": W_out, "num_frames": len(grid),
+            "duration": len(grid) / fps, "source_fps": round((len(t) - 1) / t[-1], 1)}
 
 
 def label_counts(tracked):

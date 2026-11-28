@@ -72,6 +72,17 @@ def compute_features(data):
         raise ValueError(f"signal inexploitable ({type(exc).__name__}: {exc})") from exc
 
 
+def tap_amplitudes(data):
+    """Amplitude (angle max, en degrés) et instant de chaque tapotement, tels que Rochester les détecte."""
+    fe = _rochester()
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        sig = fe.Signal(data["D_raw"], data["W_raw"], data["num_frames"], data["duration"])
+    peaks = np.asarray(sig.peaks_denoised)
+    return [{"t": round(float(p * sig.PER_FRAME_DURATION), 3), "amplitude": round(float(sig.denoised_signal[p]), 1)}
+            for p in peaks]
+
+
 def out_of_range(features, bundle, low="1%", high="99%"):
     """Mesures du modèle hors de la plage [1 %, 99 %] du jeu d'entraînement."""
     flagged = []
@@ -108,6 +119,11 @@ def score_series(data):
     if taps < MIN_TAPS:
         result.update(ok=False, error=f"{taps} tapotements détectés, il en faut au moins {MIN_TAPS}")
         return result
+
+    try:
+        result["taps"] = tap_amplitudes(data)
+    except Exception:  # noqa: BLE001 — purement illustratif, ne doit jamais bloquer la note
+        result["taps"] = []
 
     X = pd.DataFrame([[features[f] for f in bundle["features"]]], columns=bundle["features"])
     raw = float(bundle["pipeline"].predict(X)[0])

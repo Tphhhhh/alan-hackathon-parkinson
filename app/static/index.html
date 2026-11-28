@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test de tapotement</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <div class="brand"><span class="dot"></span>Test de tapotement</div>
+      <div class="sub">Suivi des fluctuations ON/OFF de Parkinson · démo</div>
+    </div>
+    <div id="engine" class="engine">Chargement du suivi de la main…</div>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div class="video-wrap">
+        <video id="video" class="mirror" playsinline muted></video>
+        <canvas id="overlay" class="mirror"></canvas>
+        <div id="hint" class="hint">Autorisez l'accès à la caméra</div>
+        <div id="countdown" class="countdown" hidden></div>
+        <div id="counter" class="counter" hidden><b id="tapCount">0</b><span>/ 10</span></div>
+        <div id="analysing" class="analysing" hidden><span class="spinner"></span>Analyse en cours…</div>
+      </div>
+      <div class="curve-box">
+        <div class="curve-head"><span>Ouverture pouce–index, en degrés</span><span id="fps" class="muted"></span></div>
+        <canvas id="curve"></canvas>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="card" id="setup">
+        <h2>Nouveau test</h2>
+        <p class="instr">Tapotez l'index contre le pouce <b>10&nbsp;fois</b>, aussi <b>grand</b> et aussi <b>vite</b> que possible.</p>
+
+        <span class="label">Main testée</span>
+        <div class="seg" id="handSeg" role="group" aria-label="Main testée">
+          <button type="button" data-hand="left" aria-pressed="false">Main gauche</button>
+          <button type="button" data-hand="right" aria-pressed="true">Main droite</button>
+        </div>
+
+        <label class="label" for="moment">Moment de la journée</label>
+        <select id="moment">
+          <option value="off_matin">Au réveil, avant la 1re prise</option>
+          <option value="pic_on">1 h à 1 h 30 après une prise</option>
+          <option value="fin_de_dose">Juste avant une prise</option>
+          <option value="demande">À la demande (je me sens bloqué)</option>
+        </select>
+
+        <div class="row">
+          <div>
+            <label class="label" for="lastDose">Dernière prise</label>
+            <input type="time" id="lastDose">
+          </div>
+          <div>
+            <span class="label">Repas dans l'heure</span>
+            <div class="seg small" id="mealSeg" role="group" aria-label="Repas dans l'heure">
+              <button type="button" data-meal="true" aria-pressed="false">Oui</button>
+              <button type="button" data-meal="false" aria-pressed="true">Non</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="start" class="primary" disabled>Lancer le test</button>
+        <button type="button" id="stop" class="ghost" hidden>Arrêter et analyser</button>
+        <p class="kbd muted">Raccourci : barre d'espace</p>
+      </div>
+
+      <div class="card" id="result" hidden>
+        <div class="result-head">
+          <div>
+            <div class="label">Note de lenteur des gestes</div>
+            <div class="score"><span id="scoreValue">–</span><small>/ 4</small></div>
+          </div>
+          <span id="scorePill" class="pill">–</span>
+        </div>
+        <div id="resultError" class="error" hidden></div>
+        <div id="metrics" class="metrics"></div>
+        <div class="bars-box">
+          <div class="label">Amplitude de chaque tapotement</div>
+          <canvas id="bars"></canvas>
+        </div>
+        <ul id="warnings" class="warnings"></ul>
+        <p class="fine">Échelle MDS-UPDRS 3.4 (0 normal → 4 sévère), modèle de l'université de Rochester (2023).
+          Outil de suivi, pas de diagnostic : on compare surtout le patient à lui-même.</p>
+        <button type="button" id="again" class="primary">Refaire un test</button>
+      </div>
+
+      <div class="card" id="historyCard">
+        <div class="history-head"><h3>Tests du jour</h3><button type="button" id="clear" class="link">Effacer</button></div>
+        <table class="history">
+          <thead><tr><th>Heure</th><th>Main</th><th>Moment</th><th>Note</th></tr></thead>
+          <tbody id="historyBody"><tr><td colspan="4" class="muted">Aucun test pour l'instant</td></tr></tbody>
+        </table>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

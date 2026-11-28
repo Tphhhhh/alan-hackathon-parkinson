@@ -4,6 +4,10 @@
 # Suivi de la main (installe aussi opencv-contrib-python : ne PAS ajouter opencv-python)
 mediapipe==1.2.3
 
+# Démo live (app/server.py)
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+
 # Mesures de Rochester + modèle de sévérité
 numpy==2.5.5
 scipy==1.18.1
@@ -16,6 +20,10 @@ statsmodels==0.15.0
 smogn==0.1.2
 seaborn==0.13.2
 matplotlib==3.11.2
+
+# Tests : pytest + httpx (client de test FastAPI)
+pytest==9.2.0
+httpx==0.29.0
 
 # Seulement pour régénérer le modèle (model/train.py) : sélection des mesures par BoostRFE.
 # hyperopt 0.2.5, tiré par shap-hypetune, a besoin de pkg_resources, retiré des setuptools récents.

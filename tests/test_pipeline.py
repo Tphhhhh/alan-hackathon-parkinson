@@ -1,0 +1,100 @@
+"""Tests de la chaîne de note : signaux synthétiques, sans webcam ni vidéo.
+
+    .venv/bin/python -m pytest -q
+"""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "model"))
+sys.path.insert(0, str(ROOT / "app"))
+
+import capture  # noqa: E402
+import score  # noqa: E402
+
+W, H = 1280, 720
+
+
+def live_frames(freq, amp_start, amp_end, taps=10, fps=30.0, jitter_ms=6.0, label="Right", seed=0):
+    """Imite ce qu'envoie le navigateur : repères MediaPipe d'une main qui tapote, à cadence irrégulière."""
+    rng = np.random.default_rng(seed)
+    data = score.synthetic(freq=freq, amp_start=amp_start, amp_end=amp_end, taps=taps, fps=fps, seed=seed)
+    frames, stamps, t = [], [], 1000.0
+    wrist, cmc = np.array([640.0, 520.0]), np.array([600.0, 490.0])
+    base = math.radians(-115)  # direction du pouce, vers le haut à gauche (y vers le bas)
+    for a in data["D_raw"]:
+        t += 1000 / fps + rng.normal(0, jitter_ms)
+        stamps.append(t)
+        if a == capture.NOT_FOUND:
+            frames.append({"t": t, "hands": []})
+            continue
+        thumb = wrist + 190 * np.array([math.cos(base), math.sin(base)])
+        index = wrist + 230 * np.array([math.cos(base + math.radians(a)), math.sin(base + math.radians(a))])
+        pts = [[0.0, 0.0] for _ in range(21)]
+        for i, p in ((0, wrist), (1, cmc), (4, thumb), (8, index), (9, wrist + [0, -150])):
+            pts[i] = [p[0] / W, p[1] / H]
+        frames.append({"t": t, "hands": [{"label": label, "score": 0.98, "points": pts}]})
+    return frames
+
+
+def test_target_label_suit_la_convention_mediapipe_tasks():
+    assert capture.target_label("left") == "Left"
+    assert capture.target_label("right") == "Right"
+    assert capture.target_label("left", mirrored=True) == "Right"
+
+
+def test_angle_calcule_comme_rochester():
+    pts = [[0.0, 0.0] for _ in range(21)]
+    pts[0], pts[1], pts[4], pts[8] = [0.5, 0.5], [0.45, 0.48], [0.5, 0.3], [0.7, 0.5]
+    angle, (wx, wy) = capture.angle_and_wrist(pts, 1000, 1000)
+    assert angle == pytest.approx(90.0, abs=0.01)
+    assert wx > 0 and wy > 0
+
+
+def test_notes_croissantes_sur_signaux_synthetiques():
+    sains = score.score_series(score.synthetic(freq=3.5, amp_start=55, amp_end=55))
+    lents = score.score_series(score.synthetic(freq=1.5, amp_start=40, amp_end=15, jitter=0.15))
+    assert sains["ok"] and lents["ok"]
+    assert sains["severity"] < 1 < lents["severity"]
+    assert len(lents["taps"]) >= 9
+
+
+def test_reechantillonnage_live_a_30_images_par_seconde():
+    frames = live_frames(freq=3.0, amp_start=50, amp_end=50)
+    hands = [[(h["label"], h["score"], [tuple(p) for p in h["points"]]) for h in f["hands"]] for f in frames]
+    data = capture.rochester_input_from_live(hands, [f["t"] for f in frames], W, H, "right")
+    assert data["duration"] == pytest.approx(data["num_frames"] / 30.0)
+    assert 28 <= data["source_fps"] <= 32
+    valid = data["D_raw"][data["D_raw"] != capture.NOT_FOUND]
+    assert valid.max() == pytest.approx(52, abs=3)
+
+
+def test_api_score_bout_en_bout(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)  # sans « with » : pas de téléchargement au démarrage
+
+    body = {"hand": "right", "width": W, "height": H, "frames": live_frames(freq=3.0, amp_start=50, amp_end=48),
+            "context": {"moment": "pic_on", "last_dose": "08:00", "meal_last_hour": False}}
+    r = client.post("/api/score", json=body)
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["ok"], res
+    assert 0 <= res["severity"] <= 4
+    assert res["readable"]["num_peaks_denoised"] >= 9
+    assert "features" not in res
+
+    # mauvaise main demandée : aucune image retenue, test refusé proprement
+    body["hand"] = "left"
+    res = client.post("/api/score", json=body).json()
+    assert res["ok"] is False and "main visible" in res["error"]
+
+    saved = client.get("/api/sessions").json()
+    assert len(saved) == 2 and saved[0]["context"]["moment"] == "pic_on"

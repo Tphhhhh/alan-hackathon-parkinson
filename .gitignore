@@ -27,3 +27,7 @@ videos/
 *.webm
 *.mov
 resultat*.json
+
+# Démo live : MediaPipe JS téléchargé au démarrage (15 Mo) et historique local des tests
+app/static/vendor/
+data/

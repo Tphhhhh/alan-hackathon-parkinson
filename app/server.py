@@ -1,0 +1,157 @@
+"""Serveur de la démo live : page web (webcam + MediaPipe JS) et API de note (modèle de Rochester).
+
+    .venv/bin/python app/server.py            puis ouvrir http://localhost:8000 dans Chrome ou Edge (Windows)
+
+Le navigateur suit la main en direct et envoie, à la fin du test, les repères de chaque image.
+Le serveur refait exactement le calcul de model/ : choix de la main, angle pouce–poignet–index,
+mesures de Rochester, note LightGBM. Chaque test est ajouté à data/sessions.jsonl.
+"""
+import argparse
+import json
+import sys
+import threading
+import urllib.request
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Literal, Optional
+
+import uvicorn
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "model"))
+import capture  # noqa: E402
+import score  # noqa: E402
+
+STATIC = Path(__file__).resolve().parent / "static"
+VENDOR = STATIC / "vendor" / "tasks-vision"
+SESSIONS = ROOT / "data" / "sessions.jsonl"
+
+# MediaPipe JS, même version que mediapipe Python (1.2.3). Copié en local pour que la démo marche hors ligne.
+TASKS_VISION = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3"
+VENDOR_FILES = ["vision_bundle.mjs", "wasm/vision_wasm_internal.js", "wasm/vision_wasm_internal.wasm"]
+
+_lock = threading.Lock()
+
+
+def ensure_vendor():
+    for name in VENDOR_FILES:
+        dest = VENDOR / name
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            print(f"Téléchargement de MediaPipe JS : {name}", flush=True)
+            urllib.request.urlretrieve(f"{TASKS_VISION}/{name}", dest)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    ensure_vendor()
+    capture.ensure_hand_model()
+    score.load_model()
+    score._rochester()  # premier import lent (mediapipe, matplotlib…) : on le fait au démarrage
+    print("Prêt : ouvrir http://localhost:8000", flush=True)
+    yield
+
+
+app = FastAPI(title="Démo finger tapping", lifespan=lifespan)
+
+
+class Hand(BaseModel):
+    label: str
+    score: float
+    points: list[list[float]] = Field(min_length=21, max_length=21)  # 21 repères [x, y] normalisés
+
+
+class Frame(BaseModel):
+    t: float               # horodatage en ms
+    hands: list[Hand]
+
+
+class Context(BaseModel):
+    moment: Optional[str] = None           # off_matin | pic_on | fin_de_dose | pic_on_2 | demande
+    last_dose: Optional[str] = None        # « HH:MM »
+    meal_last_hour: Optional[bool] = None
+
+
+class ScoreRequest(BaseModel):
+    hand: Literal["left", "right"]
+    mirrored: bool = False
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    frames: list[Frame] = Field(min_length=30)
+    context: Optional[Context] = None
+
+
+@app.post("/api/score")
+def api_score(req: ScoreRequest):
+    frames = [[(h.label, h.score, [tuple(p) for p in h.points]) for h in f.hands] for f in req.frames]
+    try:
+        data = capture.rochester_input_from_live(frames, [f.t for f in req.frames], req.width, req.height,
+                                                 req.hand, req.mirrored)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+    result = score.score_series(data)
+    result.pop("features", None)
+    result.update(hand=req.hand, source_fps=data["source_fps"],
+                  labels_seen=_labels_seen(frames), context=req.context.model_dump() if req.context else None,
+                  timestamp=datetime.now().isoformat(timespec="seconds"))
+    _save(result)
+    return result
+
+
+@app.get("/api/sessions")
+def api_sessions():
+    if not SESSIONS.exists():
+        return []
+    return [json.loads(line) for line in SESSIONS.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+@app.delete("/api/sessions")
+def api_clear_sessions():
+    with _lock:
+        if SESSIONS.exists():
+            SESSIONS.unlink()
+    return {"ok": True}
+
+
+@app.get("/models/hand_landmarker.task")
+def hand_model():
+    return FileResponse(capture.ensure_hand_model(), media_type="application/octet-stream")
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+def _labels_seen(frames):
+    counts = {"Left": 0, "Right": 0}
+    for hands in frames:
+        for lab in {lab for (lab, s, _) in hands if s > capture.HANDEDNESS_MIN_SCORE}:
+            counts[lab] = counts.get(lab, 0) + 1
+    return counts
+
+
+def _save(result):
+    SESSIONS.parent.mkdir(exist_ok=True)
+    keep = {k: result.get(k) for k in ("timestamp", "hand", "context", "ok", "error", "severity", "severity_class",
+                                       "severity_label", "readable", "taps", "warnings", "detection_rate",
+                                       "source_fps", "duration_s")}
+    with _lock, SESSIONS.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(keep, ensure_ascii=False, default=float) + "\n")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default="0.0.0.0", help="0.0.0.0 pour que le navigateur Windows joigne WSL")
+    ap.add_argument("--port", type=int, default=8000)
+    args = ap.parse_args()
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
