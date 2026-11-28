@@ -277,3 +277,18 @@ def test_api_session_par_id_puis_404_si_inconnue(tmp_path, monkeypatch):
     assert client.post("/api/score", json=body).json()["ok"]
     rows = client.get("/api/sessions/s7").json()
     assert len(rows) == 1 and rows[0]["session_id"] == "s7" and rows[0]["hand"] == "right"
+
+
+def test_api_horodatages_non_croissants_retourne_422(tmp_path, monkeypatch):
+    """Une horloge de caméra qui revient en arrière ne doit pas produire un signal faux : 422 explicite."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+    frames = live_frames(freq=3.0, amp_start=50, amp_end=48)
+    frames[5]["t"] = frames[4]["t"] - 10  # l'horloge revient en arrière à l'image 5
+    body = {"session_id": "s5", "hand": "right", "width": W, "height": H, "frames": frames, "context": {}}
+    r = client.post("/api/score", json=body)
+    assert r.status_code == 422 and "non croissants" in r.text
