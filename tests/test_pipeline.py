@@ -245,3 +245,35 @@ def test_api_health_repond_ok_pour_les_sondes():
     r = TestClient(server.app).get("/api/health")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "model_loaded": True}
+
+
+def test_api_contexte_invalide_retourne_422_explicite(tmp_path, monkeypatch):
+    """last_dose hors format HH:MM ou délai négatif : 422 avec un message clair, pas une erreur 500."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+    body = {"session_id": "s9", "hand": "right", "width": W, "height": H,
+            "frames": live_frames(freq=3.0, amp_start=50, amp_end=48),
+            "context": {"last_dose": "8h", "minutes_since_dose": -5}}
+    r = client.post("/api/score", json=body)
+    assert r.status_code == 422
+    assert "HH:MM" in r.text and "positif" in r.text
+
+
+def test_api_session_par_id_puis_404_si_inconnue(tmp_path, monkeypatch):
+    """GET /api/sessions/{id} : ne renvoie que les tests de la séance ; 404 si elle n'existe pas."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+    assert client.get("/api/sessions/inconnue").status_code == 404
+    body = {"session_id": "s7", "hand": "right", "width": W, "height": H,
+            "frames": live_frames(freq=3.0, amp_start=50, amp_end=48), "context": {}}
+    assert client.post("/api/score", json=body).json()["ok"]
+    rows = client.get("/api/sessions/s7").json()
+    assert len(rows) == 1 and rows[0]["session_id"] == "s7" and rows[0]["hand"] == "right"
