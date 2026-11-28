@@ -191,6 +191,17 @@ button.link { border: 0; background: none; color: var(--muted); font: inherit; f
   .top { padding: 14px 16px; }
 }
 
+/* Petit écran (téléphone) : le compte à rebours de 140px et le compteur débordent */
+@media (max-width: 640px) {
+  .countdown { font-size: 72px; }
+  .countdown.go { font-size: 48px; }
+  .counter { top: 10px; right: 10px; padding: 6px 12px; font-size: 15px; }
+  .counter b { font-size: 28px; }
+  .hint { white-space: normal; text-align: center; max-width: calc(100% - 32px); }
+  .row { grid-template-columns: 1fr; gap: 4px; }
+  .ht-score { font-size: 40px; }
+}
+
 /* Lecture de la séance par Claude (ou texte modèle) */
 .explain-box { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); }
 .explain-box p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; }
