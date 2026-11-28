@@ -1,39 +1,50 @@
-// Vue médecin de la démo (pitch de 2 min, en anglais), sur le modèle des maquettes « Sa journée d'hier » :
-// une seule journée, un point par test vidéo (vert = fluide/ON, orange = ralenti/OFF sous le seuil),
-// une ligne de prises en dessous (prise, prévue, retard « +40 min »), puis 3 chiffres.
-// La journée est aujourd'hui : les tests du matin sont fabriqués pour la démo (dont une prise de midi en retard),
-// les tests faits en direct côté patient (source « modele ») s'y ajoutent, le dernier mis en avant.
+// Vue médecin de la démo (pitch de 2 min, en anglais) : la journée d'aujourd'hui en une courbe.
+// Comme le graphique « Séances du jour » de la démo live : une ligne par main (droite pleine, gauche en pointillés),
+// zones Normal → Severe sur le côté (item 3.4 du MDS-UPDRS, 0 = normal en haut), points colorés selon la zone.
+// En dessous : la ligne des prises (prévue, prise, retard « +40 min »), puis 3 chiffres.
+// Les tests du matin sont fabriqués pour la démo (dont une prise de midi en retard) ; les tests faits en direct
+// côté patient (source « modele », score de chaque main) s'y ajoutent, le dernier mis en avant.
 
 import { PATIENTE_DEMO, useEtat, useMaintenant } from '../../lib/store'
 import { aHoraire, debutJour, memeJour, MINUTE } from '../../lib/temps'
 
 const H_DEBUT = 6.5
 const H_FIN = 21.5
-/** Note sur 10 (10 = geste normal) : en dessous, le geste est ralenti (OFF). */
-const SEUIL = 6
-const V_MIN = 2
 // Géométrie (unités du viewBox)
-const L = 640
-const G = 24 // marge gauche et droite
-const Y_HAUT = 30
-const Y_BAS = 196
-const Y_PRISES = 232
+const L = 660
+const G = 92 // place pour le nom des zones
+const D = 18
+const Y_HAUT = 26
+const Y_BAS = 200
+const Y_PRISES = 234
 const Y_HEURES = 272
 const H = 284
 const RETARD_MIN = 20 // au-delà, la prise compte en retard
 
-/** Même conversion que le serveur (model/score.py) : 0-4 neurologue → note sur 10. */
-const sur10 = (score: number) => Math.round(10 * (1 - score / 4) * 10) / 10
+/** Zones de l'item 3.4 (note arrondie). Couleurs douces, du vert au rouge. */
+const ZONES = [
+  { nom: 'Normal', de: 0, a: 0.5, couleur: '#2e7d3a', fond: '#e9f4ec' },
+  { nom: 'Slight', de: 0.5, a: 1.5, couleur: '#6aa336', fond: '#f1f7e6' },
+  { nom: 'Mild', de: 1.5, a: 2.5, couleur: '#d29a1f', fond: '#fdf6e3' },
+  { nom: 'Moderate', de: 2.5, a: 3.5, couleur: '#d0683f', fond: '#fcede6' },
+  { nom: 'Severe', de: 3.5, a: 4, couleur: '#b3261e', fond: '#fbe4e2' },
+]
+const zone = (s: number) => ZONES.find((z) => s < z.a) ?? ZONES[ZONES.length - 1]
+const MAINS = {
+  droite: { nom: 'Right hand', trait: '#1d3b2a', pointilles: undefined },
+  gauche: { nom: 'Left hand', trait: '#5b7bb5', pointilles: '7 6' },
+} as const
 
-// Tests d'aujourd'hui fabriqués pour la démo : ralenti au réveil, puis fluide après chaque prise ;
-// la prise de midi est prise à 12:40, d'où le creux juste avant.
-const TESTS_DEMO: [string, number][] = [
-  ['07:20', 5.3], ['09:05', 8.4], ['11:10', 7.3], ['12:25', 4.6], ['13:45', 8.2], ['15:50', 5.6], ['17:05', 8.5], ['19:40', 6.9], ['21:05', 8.2],
+// Tests d'aujourd'hui fabriqués pour la démo (0-4, 0 = normal) : main gauche un peu plus touchée ;
+// ralenti au réveil, mieux après chaque prise, ça remonte avant la suivante (et midi est pris en retard).
+const TESTS_DEMO: [string, number, number][] = [
+  ['07:20', 1.9, 2.4], ['09:05', 0.6, 1.0], ['11:10', 1.1, 1.5], ['12:25', 2.3, 2.9], ['13:45', 0.7, 1.1],
+  ['15:50', 1.8, 2.3], ['17:05', 0.6, 0.9], ['19:40', 1.2, 1.7], ['21:05', 0.7, 1.1],
 ]
 // Heure réelle de chaque prise prévue (démo) : à l'heure, sauf midi.
 const PRISES_DEMO: Record<string, string> = { '08:00': '08:05', '12:00': '12:40', '16:00': '16:05', '20:00': '20:05' }
 
-interface Point { t: Date; note: number; direct: boolean; id: string }
+interface Seance { t: Date; droite: number; gauche: number; direct: boolean; id: string }
 
 export function VueMedecinDemo() {
   const e = useEtat()
@@ -44,18 +55,18 @@ export function VueMedecinDemo() {
   const jour = debutJour(now)
   const x = (d: Date) => {
     const h = Math.min(H_FIN, Math.max(H_DEBUT, d.getHours() + d.getMinutes() / 60))
-    return G + ((h - H_DEBUT) / (H_FIN - H_DEBUT)) * (L - 2 * G)
+    return G + ((h - H_DEBUT) / (H_FIN - H_DEBUT)) * (L - G - D)
   }
-  const y = (v: number) => Y_HAUT + ((10 - Math.max(V_MIN, Math.min(10, v))) / (10 - V_MIN)) * (Y_BAS - Y_HAUT)
+  const y = (s: number) => Y_HAUT + (Math.max(0, Math.min(4, s)) / 4) * (Y_BAS - Y_HAUT)
 
-  // Tests : ceux faits en direct aujourd'hui, et ceux de la démo plus tôt dans la journée (pas à côté d'un test en direct).
-  const directs: Point[] = e.mesures
+  // Séances : celles faites en direct aujourd'hui, et celles de la démo plus tôt (pas à côté d'un test en direct).
+  const directs: Seance[] = e.mesures
     .filter((m) => m.patientId === patient.id && m.source === 'modele' && memeJour(new Date(m.heure), now))
-    .map((m) => ({ t: new Date(m.heure), note: sur10(m.score), direct: true, id: m.id }))
+    .map((m) => ({ t: new Date(m.heure), droite: m.parMain?.droite ?? m.score, gauche: m.parMain?.gauche ?? m.score, direct: true, id: m.id }))
     .sort((a, b) => a.t.getTime() - b.t.getTime())
-  const demo: Point[] = TESTS_DEMO.map(([h, note]) => ({ t: aHoraire(h, jour), note, direct: false, id: h }))
-    .filter((p) => p.t <= now && !directs.some((d) => Math.abs(d.t.getTime() - p.t.getTime()) < 40 * MINUTE))
-  const points = [...demo, ...directs].sort((a, b) => a.t.getTime() - b.t.getTime())
+  const demo: Seance[] = TESTS_DEMO.map(([h, droite, gauche]) => ({ t: aHoraire(h, jour), droite, gauche, direct: false, id: h }))
+    .filter((s) => s.t <= now && !directs.some((d) => Math.abs(d.t.getTime() - s.t.getTime()) < 40 * MINUTE))
+  const seances = [...demo, ...directs].sort((a, b) => a.t.getTime() - b.t.getTime())
   const dernier = directs[directs.length - 1]
 
   // Prises du jour : heure prévue, et heure réelle si elle est passée (celle notée par la patiente, sinon celle de la démo).
@@ -71,8 +82,8 @@ export function VueMedecinDemo() {
   const retards = prisesFaites.filter((p) => p.enRetard).length
   // Sur 7 jours : les 6 jours précédents sont à l'heure (démo), plus aujourd'hui.
   const prisesSemaine = 6 * patient.horaires.length + prisesFaites.length
-  const moyenne = points.length ? points.reduce((s, p) => s + p.note, 0) / points.length : null
-  const couleur = (note: number) => (note >= SEUIL ? '#3f8a2a' : '#e2725b')
+  const notes = seances.flatMap((s) => [s.droite, s.gauche])
+  const moyenne = notes.length ? notes.reduce((a, b) => a + b, 0) / notes.length : null
 
   return (
     <div className="vmd">
@@ -82,27 +93,46 @@ export function VueMedecinDemo() {
       </header>
 
       <div className="vmd-carte">
-        <h2>Her day today</h2>
+        <div className="vmd-titre">
+          <h2>Her day today</h2>
+          <div className="vmd-mains">
+            {(['droite', 'gauche'] as const).map((c) => (
+              <span key={c} style={{ color: MAINS[c].trait }}>
+                <svg width="30" height="8"><line x1="2" x2="28" y1="4" y2="4" stroke={MAINS[c].trait} strokeWidth="4" strokeDasharray={MAINS[c].pointilles} strokeLinecap="round" /></svg>
+                {MAINS[c].nom}
+              </span>
+            ))}
+          </div>
+        </div>
         <svg viewBox={`0 0 ${L} ${H}`} className="vmd-graphique" role="img"
-          aria-label="Score of each video test today, with medication doses taken and scheduled">
-          {/* Zone ralentie (OFF), sous le seuil */}
-          <rect x={G} y={y(SEUIL)} width={L - 2 * G} height={Y_BAS - y(SEUIL)} fill="#fdf0ec" />
-          <line x1={G} x2={L - G} y1={y(SEUIL)} y2={y(SEUIL)} stroke="#f0b4a4" strokeWidth="2" strokeDasharray="6 6" />
+          aria-label="Finger-tapping score of each hand at each video test today, with medication doses">
+          {/* Zones Normal → Severe */}
+          {ZONES.map((z) => (
+            <g key={z.nom}>
+              <rect x={G} y={y(z.de)} width={L - G - D} height={y(z.a) - y(z.de)} fill={z.fond} />
+              <text x={G - 12} y={(y(z.de) + y(z.a)) / 2 + 5} textAnchor="end" className="vmd-zone" fill={z.couleur}>{z.nom}</text>
+            </g>
+          ))}
 
-          {points.length > 1 && (
-            <polyline points={points.map((p) => `${x(p.t).toFixed(1)},${y(p.note).toFixed(1)}`).join(' ')}
-              fill="none" stroke="#b8dc9c" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" />
-          )}
-          {points.map((p) => (
-            <g key={p.id}>
-              {p === dernier && <circle cx={x(p.t)} cy={y(p.note)} r="10" className="vmd-pouls" stroke={couleur(p.note)} />}
-              <circle cx={x(p.t)} cy={y(p.note)} r={p.direct ? 10 : 8.5} fill={couleur(p.note)} stroke="#fff" strokeWidth="3" />
+          {/* Une ligne par main, points colorés selon la zone */}
+          {(['droite', 'gauche'] as const).map((c) => (
+            <g key={c}>
+              {seances.length > 1 && (
+                <polyline points={seances.map((s) => `${x(s.t).toFixed(1)},${y(s[c]).toFixed(1)}`).join(' ')} fill="none"
+                  stroke={MAINS[c].trait} strokeWidth="3" strokeDasharray={MAINS[c].pointilles} strokeLinejoin="round" strokeLinecap="round" />
+              )}
+              {seances.map((s) => (
+                <g key={s.id}>
+                  {s === dernier && <circle cx={x(s.t)} cy={y(s[c])} r="10" className="vmd-pouls" stroke={MAINS[c].trait} />}
+                  <circle cx={x(s.t)} cy={y(s[c])} r={s.direct ? 9.5 : 7.5} fill={zone(s[c]).couleur} stroke={MAINS[c].trait} strokeWidth={s.direct ? 3.5 : 2.5} />
+                </g>
+              ))}
             </g>
           ))}
           {dernier && (
-            <text key={dernier.id} className="vmd-etiquette" x={Math.min(L - G - 60, Math.max(G + 60, x(dernier.t)))} y={y(dernier.note) - 20}
-              textAnchor="middle" fill={couleur(dernier.note)}>
-              Live test · {dernier.note.toFixed(1)}
+            <text key={dernier.id} className="vmd-etiquette" x={Math.min(L - D - 40, Math.max(G + 40, x(dernier.t)))}
+              y={y(Math.min(dernier.droite, dernier.gauche)) - 18} textAnchor="middle">
+              Live test
             </text>
           )}
 
@@ -113,7 +143,7 @@ export function VueMedecinDemo() {
               {p.prise && !p.enRetard && <circle cx={x(p.prise) + 4} cy={Y_PRISES} r="9" fill="#1d3b2a" />}
               {p.prise && p.enRetard && (
                 <>
-                  <circle cx={x(p.prise)} cy={Y_PRISES} r="9" fill="#e2725b" />
+                  <circle cx={x(p.prise)} cy={Y_PRISES} r="9" fill="#d0683f" />
                   <text x={x(p.prise) + 16} y={Y_PRISES + 6} className="vmd-retard">+{p.retard} min</text>
                 </>
               )}
@@ -126,15 +156,17 @@ export function VueMedecinDemo() {
         </svg>
 
         <div className="vmd-legende">
-          <span><i style={{ background: '#3f8a2a' }} /> Smooth (ON)</span>
-          <span><i style={{ background: '#e2725b' }} /> Slowed (OFF)</span>
           <span><i style={{ background: '#1d3b2a' }} /> Dose taken</span>
           <span><i className="prevue" /> Scheduled</span>
+          <span><i style={{ background: '#d0683f' }} /> Late dose</span>
         </div>
       </div>
 
       <div className="vmd-chiffres">
-        <div><strong>{moyenne === null ? '–' : moyenne.toFixed(1)}</strong><span>Average score</span></div>
+        <div>
+          <strong style={{ color: moyenne === null ? undefined : zone(moyenne).couleur }}>{moyenne === null ? '–' : zone(moyenne).nom}</strong>
+          <span>Average today{moyenne === null ? '' : ` (${moyenne.toFixed(1)} / 4)`}</span>
+        </div>
         <div><strong>{prisesSemaine - retards}/{prisesSemaine}</strong><span>Doses on time (7 days)</span></div>
         <div><strong>{retards}</strong><span>Late doses</span></div>
       </div>

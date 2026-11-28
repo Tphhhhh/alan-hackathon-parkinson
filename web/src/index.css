@@ -253,6 +253,10 @@ input, select, textarea { font: inherit; color: inherit; }
 .vmd-heure { font-size: 15px; font-weight: 700; fill: #3d4a40; }
 .vmd-retard { font-size: 15px; font-weight: 800; fill: #c4553d; }
 .vmd-etiquette { font-size: 14px; font-weight: 800; animation: vmd-arrivee .5s ease-out; }
+.vmd-zone { font-size: 15px; font-weight: 700; }
+.vmd-titre { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.vmd-mains { display: flex; gap: 18px; font-size: 15px; font-weight: 800; }
+.vmd-mains span { display: inline-flex; align-items: center; gap: 6px; }
 .vmd-pouls { fill: none; stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: vmd-pouls 1.6s ease-out infinite; }
 @keyframes vmd-pouls { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.4); opacity: 0; } }
 @keyframes vmd-arrivee { from { opacity: 0; transform: translateY(6px); } }
