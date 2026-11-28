@@ -44,7 +44,7 @@ def facts(rows, previous):
 
     hands = {HAND[r["hand"]]: hand_facts(r) for r in rows if r.get("ok")}
     ctx = next((r.get("context") for r in rows if r.get("context")), None) or {}
-    out = {"heure": (rows[-1].get("timestamp") or "")[11:16], "mains": hands,
+    out = {"heure": (rows[-1].get("timestamp") or "")[11:16] if rows else "", "mains": hands,
            "ecart_mains": (round(hands["main droite"]["note_sur_10"]
                                  - hands["main gauche"]["note_sur_10"], 1)
                            if len(hands) == 2 else None),  # droite − gauche, positif = droite meilleure
