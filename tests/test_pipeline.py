@@ -141,6 +141,12 @@ def test_api_score_bout_en_bout(tmp_path, monkeypatch):
     res = client.post("/api/score", json=body).json()
     assert res["ok"] is False and "main visible" in res["error"]
 
+    # l'app web (Vite, autre port de localhost) peut appeler l'API ; un site extérieur, non
+    pre = {"Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST"}
+    assert client.options("/api/score", headers=pre).headers.get("access-control-allow-origin") == "http://localhost:5173"
+    pre["Origin"] = "https://exemple.com"
+    assert "access-control-allow-origin" not in client.options("/api/score", headers=pre).headers
+
     saved = client.get("/api/sessions").json()
     assert len(saved) == 2 and saved[0]["context"]["moment"] == "pic_on"
     assert {s["session_id"] for s in saved} == {"s123"} and {s["hand"] for s in saved} == {"right", "left"}

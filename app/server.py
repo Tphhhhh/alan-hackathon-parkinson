@@ -18,6 +18,7 @@ from typing import Literal, Optional
 
 import uvicorn
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -59,6 +60,11 @@ async def lifespan(app):
 
 app = FastAPI(title="Démo finger tapping", lifespan=lifespan)
 
+# L'app web (web/, Vite sur http://localhost:5173) appelle cette API et charge MediaPipe JS depuis ce serveur :
+# on autorise les autres ports de localhost, et seulement eux.
+app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+                   allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
+
 
 class Hand(BaseModel):
     label: str
@@ -74,6 +80,7 @@ class Frame(BaseModel):
 class Context(BaseModel):
     moment: Optional[str] = None           # off_matin | pic_on | fin_de_dose | pic_on_2 | demande
     last_dose: Optional[str] = None        # « HH:MM »
+    minutes_since_dose: Optional[int] = None  # envoyé par l'app web
     meal_last_hour: Optional[bool] = None
 
 
