@@ -4,6 +4,7 @@ Configuration (variables d'environnement) :
     HACKATHON_AI_BASE_URL   ex. https://ze800a795-zaa24ca99-gtw.qovery.dev  (SDK Anthropic, base_url)
     HACKATHON_AI_KEY        clé de la passerelle (secret)
     HACKATHON_AI_MODEL      nom du modèle côté passerelle, défaut claude-sonnet
+    HACKATHON_AI_TIMEOUT    délai d'attente de la passerelle en secondes, défaut 40
 
 Sans clé, ou si la passerelle ne répond pas, on renvoie un texte construit à partir des mêmes données
 (source « modèle »), pour que la démo et les environnements de prévisualisation marchent quand même.
@@ -70,7 +71,11 @@ def explain(rows, previous):
 
 
 def _claude(url, key, model, data):
-    client = anthropic.Anthropic(base_url=url, api_key=key, timeout=40.0, max_retries=1)
+    try:
+        timeout = float(os.environ.get("HACKATHON_AI_TIMEOUT", "40"))
+    except ValueError:
+        timeout = 40.0
+    client = anthropic.Anthropic(base_url=url, api_key=key, timeout=timeout, max_retries=1)
     msg = client.messages.create(
         model=model, max_tokens=1500, system=SYSTEM,
         messages=[{"role": "user", "content": "Résultat de la séance :\n" + json.dumps(data, ensure_ascii=False)}])
