@@ -852,7 +852,9 @@ function drawDay() {
       ctx.stroke();
       if (showValues) {
         const other = s[h === "right" ? "left" : "right"];
-        const above = !other?.ok || t.score10 >= other.score10;
+        let above = !other?.ok || t.score10 >= other.score10;
+        // scores quasi identiques : les deux étiquettes sinon au même endroit — on les sépare (haut/bas)
+        if (other?.ok && Math.abs(t.score10 - other.score10) < 0.5) above = h === "right";
         ctx.fillStyle = HAND_COLORS[h];
         ctx.textAlign = "center";
         ctx.font = `700 ${11 * r}px system-ui`;
