@@ -13,6 +13,7 @@ On n'envoie que des chiffres et le contexte de la séance : aucun identifiant ni
 import json
 import math
 import os
+from datetime import datetime
 
 import anthropic
 
@@ -103,8 +104,20 @@ def _num(x):
 
 
 def _hhmm(ts):
-    """Heure « HH:MM » d'un horodatage ISO ; tolère un timestamp absent ou non texte (vieille séance en epoch)."""
-    return str(ts)[11:16] if ts else ""
+    """Heure « HH:MM » d'un horodatage ISO ; une vieille séance en epoch (nombre ou texte numérique) reçoit
+    une vraie heure locale au lieu de « » ; timestamp absent ou illisible -> « »."""
+    if _num(ts):
+        try:
+            return datetime.fromtimestamp(ts).strftime("%H:%M")
+        except (OverflowError, OSError, ValueError):
+            return ""
+    s = str(ts) if ts else ""
+    if s and s.replace(".", "", 1).lstrip("-").isdigit():  # epoch sérialisé en texte
+        try:
+            return datetime.fromtimestamp(float(s)).strftime("%H:%M")
+        except (OverflowError, OSError, ValueError):
+            return ""
+    return s[11:16]
 
 
 def _txt(x, default="?"):
