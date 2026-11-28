@@ -311,6 +311,41 @@ def api_clear_sessions():
     return {"ok": True}
 
 
+@app.delete("/api/sessions/{session_id}")
+def api_delete_session(session_id: str):
+    """Supprime une seule séance (ses tests des deux mains) en réécrivant l'historique sous le verrou ; 404 si inconnue."""
+    with _lock:
+        if not SESSIONS.exists():
+            raise HTTPException(404, f"séance inconnue : {session_id} (aucune séance enregistrée)")
+        kept, removed = [], 0
+        for line in SESSIONS.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                kept.append(line)  # ligne corrompue : on la conserve telle quelle, elle ne correspond à rien
+                continue
+            if (r.get("session_id") or r.get("timestamp")) == session_id:
+                removed += 1
+            else:
+                kept.append(line)
+        if removed == 0:
+            connus = set()
+            for l in kept:
+                try:
+                    r = json.loads(l)
+                    connus.add(r.get("session_id") or r.get("timestamp") or "?")
+                except (json.JSONDecodeError, AttributeError):
+                    pass
+            raise HTTPException(404, f"séance inconnue : {session_id} (connues : {', '.join(sorted(connus)) or 'aucune séance enregistrée'})")
+        if kept:
+            SESSIONS.write_text("\n".join(kept) + "\n", encoding="utf-8")
+        else:
+            SESSIONS.unlink()
+    return {"ok": True, "tests_supprimes": removed}
+
+
 @app.get("/models/hand_landmarker.task")
 def hand_model():
     return FileResponse(capture.ensure_hand_model(), media_type="application/octet-stream")
