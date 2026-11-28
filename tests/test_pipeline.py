@@ -326,3 +326,29 @@ def test_api_zones_expose_seuils_libelles_et_texts_pour_la_page():
     assert len(z["texts"]) == 5 and all(isinstance(t, str) and t for t in z["texts"])
     # cohérence avec le calcul local : une note sévère tombe dans la dernière zone
     assert score.zone_of(3.3, z["thresholds"]) == 4
+def test_explain_facts_signe_ecart_mains_et_template():
+    """facts() signe ecart_mains droite−gauche même si la ligne gauche arrive avant ; template() lit l'asymétrie."""
+    import explain
+
+    def row(hand, score10, ts, ctx=None, ok=True):
+        return {"hand": hand, "ok": ok, "score10": score10, "zone_label": "Lent", "factors": ["Lenteur"],
+                "readable": {}, "warnings": [], "timestamp": ts, "context": ctx}
+
+    ctx = {"moment": "fin_de_dose", "last_dose": "08:00", "minutes_since_dose": 170, "meal_last_hour": False}
+    # la main gauche a été testée AVANT la droite : l'ordre des lignes ne doit pas changer le signe
+    rows = [row("left", 5.0, "2026-11-28T09:00:00", ctx), row("right", 8.0, "2026-11-28T09:05:00")]
+    d = explain.facts(rows, None)
+    assert d["ecart_mains"] == 3.0          # droite − gauche, positif = droite meilleure
+    assert d["mains"]["main droite"]["note_sur_10"] == 8.0
+    assert d["moment"] == "en fin de dose" and d["minutes_depuis_la_prise"] == 170
+    t = explain.template(d)
+    assert "main gauche" in t and "plus ralentie" in t and "3,0" in t
+
+    # une seule main valide : pas d'écart, pas de crash
+    d1 = explain.facts([row("right", 9.0, "2026-11-28T10:00:00", ctx)], None)
+    assert d1["ecart_mains"] is None
+    assert "main droite" in explain.template(d1)
+
+    # aucune main exploitable : message de repli explicite
+    bad = row("right", None, "2026-11-28T10:00:00", ok=False)
+    assert "Aucun test exploitable" in explain.template(explain.facts([bad], None))
