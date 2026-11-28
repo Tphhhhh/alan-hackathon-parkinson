@@ -9,6 +9,7 @@ import { ListePatients } from './pages/soignant/ListePatients'
 import { NouveauPatient } from './pages/soignant/NouveauPatient'
 import { FichePatient } from './pages/soignant/FichePatient'
 import { Rapport } from './pages/soignant/Rapport'
+import { VueMedecinDemo } from './pages/soignant/VueMedecinDemo'
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="/demo" element={<Demo />} />
         <Route path="/apercu-telephone" element={<Demo />} />
         <Route path="/patient/test" element={<TestVideo />} />
+        <Route path="/doctor" element={<VueMedecinDemo />} />
         <Route path="/soignant" element={<ListePatients />} />
         <Route path="/soignant/nouveau" element={<NouveauPatient />} />
         <Route path="/soignant/patient/:id" element={<FichePatient />} />

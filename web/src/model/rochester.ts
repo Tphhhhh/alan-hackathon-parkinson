@@ -59,7 +59,7 @@ function chargerSuivi(): Promise<SuiviMains> {
     }
   })().catch((e: unknown) => {
     suivi = null // on retentera au prochain test
-    throw new Error(`Suivi de la main indisponible : le serveur ${API} tourne-t-il ? (${String(e)})`)
+    throw new Error(`Hand tracking unavailable: is the server ${API} running? (${String(e)})`)
   })
   return suivi
 }
@@ -78,7 +78,7 @@ async function reperesDeLaVideo(mains: SuiviMains, video: Blob, dureeMs: number)
   try {
     await new Promise<void>((ok, ko) => {
       el.onloadedmetadata = () => ok()
-      el.onerror = () => ko(new Error('vidéo illisible'))
+      el.onerror = () => ko(new Error('unreadable video'))
     })
     const images: Image[] = []
     let dernier = -1
@@ -120,7 +120,7 @@ async function reperesDeLaVideo(mains: SuiviMains, video: Blob, dureeMs: number)
 async function noterMain(e: EnregistrementMain, contexte: ContexteTest, seance: string): Promise<ResultatServeur> {
   const mains = await chargerSuivi()
   const { images, largeur, hauteur } = await reperesDeLaVideo(mains, e.video, e.dureeMs)
-  if (images.length < 30) return { ok: false, error: 'vidéo trop courte', detection_rate: 0 }
+  if (images.length < 30) return { ok: false, error: 'video too short', detection_rate: 0 }
   const rep = await fetch(`${API}/api/score`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -133,7 +133,7 @@ async function noterMain(e: EnregistrementMain, contexte: ContexteTest, seance: 
       context: { moment: contexte.moment, minutes_since_dose: contexte.minutesDepuisPrise, meal_last_hour: contexte.repas },
     }),
   })
-  if (!rep.ok) throw new Error(`Le serveur de note a répondu ${rep.status} : ${await rep.text()}`)
+  if (!rep.ok) throw new Error(`The scoring server responded ${rep.status}: ${await rep.text()}`)
   return (await rep.json()) as ResultatServeur
 }
 
@@ -150,7 +150,7 @@ export const analyserRochester: AnalyseurVideo = async (enregistrements, context
   const parMain: Partial<Record<EnregistrementMain['main'], number>> = {}
   for (const { main, r } of bons) parMain[main] = un(r.equivalent!)
 
-  for (const { main, r } of resultats) if (!r.ok) console.warn(`Main ${main} inexploitable : ${r.error}`)
+  for (const { main, r } of resultats) if (!r.ok) console.warn(`Hand ${main} unusable: ${r.error}`)
   return {
     // Échelle 0-4 de l'item 3.4 du MDS-UPDRS : indice recalé sur les notes des neurologues, moyenne des deux mains.
     score: un(moyenne(bons.map(({ r }) => r.equivalent!))),

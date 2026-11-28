@@ -268,9 +268,9 @@ export function TraceMain({ videoRef, main, afficherEtat, nenuphar, onPret, onTa
       {MODELE_REEL && nenuphar && <img key={main} ref={nenupharRef} className="nenuphar" src={IMAGES_NENUPHAR[0]} alt="" aria-hidden="true" />}
       {afficherEtat && etatMain !== null && (
         <div className={`etat-main ${etatMain === 'vue' ? 'ok' : ''}`}>
-          {etatMain === 'vue' ? 'Main bien vue ✓'
-            : etatMain === 'autre' ? `Ce n'est pas la bonne main : montrez la main ${main}`
-              : `Montrez votre main ${main} à la caméra`}
+          {etatMain === 'vue' ? 'Hand detected ✓'
+            : etatMain === 'autre' ? `Wrong hand: show your ${ETIQUETTE[main].toLowerCase()} hand`
+              : `Show your ${ETIQUETTE[main].toLowerCase()} hand to the camera`}
         </div>
       )}
     </>

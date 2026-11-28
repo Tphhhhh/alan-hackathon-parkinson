@@ -4,21 +4,21 @@ import type { EtatApp, Mesure, Moment, Patient, Phase, Prise } from '../types'
 import { ajouterJours, ajouterMinutes, aHoraire, cleJour, debutJour, fmtDate, memeJour, MINUTE } from './temps'
 
 export const LIBELLES_MOMENT: Record<Moment, string> = {
-  reveil: 'Au réveil',
+  reveil: 'On waking up',
   // « 1 h » : début de la fenêtre de la vidéo (DELAI_PIC_DEBUT), c'est aussi l'heure du rappel.
-  pic_matin: '1 h après la 1re prise',
-  fin_dose: "Avant la prise de l'après-midi",
-  pic_aprem: "1 h après la prise de l'après-midi",
-  demande: 'Je me sens bloqué(e)',
+  pic_matin: '1 h after the 1st dose',
+  fin_dose: 'Before the afternoon dose',
+  pic_aprem: '1 h after the afternoon dose',
+  demande: 'Extra test',
 }
 
 /** Libellés vus par le soignant (vocabulaire ON/OFF). */
 export const LIBELLES_MOMENT_SOIGNANT: Record<Moment, string> = {
-  reveil: 'Réveil (OFF du matin)',
-  pic_matin: 'Pic ON matin',
-  fin_dose: 'Fin de dose',
-  pic_aprem: 'Pic ON après-midi',
-  demande: 'À la demande',
+  reveil: 'Morning (OFF)',
+  pic_matin: 'Morning peak (ON)',
+  fin_dose: 'End of dose',
+  pic_aprem: 'Afternoon peak (ON)',
+  demande: 'Extra test',
 }
 
 /** Délais du protocole, en minutes. */
@@ -45,12 +45,12 @@ export function phaseDuJour(e: EtatApp, patient: Patient, jour: Date): InfoPhase
     fenetres.push({
       debut: ajouterJours(rdv, -DUREE_PHASE_JOURS),
       fin: rdv,
-      raison: `Rendez-vous du ${fmtDate(patient.prochainRdv)}`,
+      raison: `Appointment on ${fmtDate(patient.prochainRdv)}`,
     })
   }
   for (const c of patient.changementsTraitement) {
     const debut = ajouterJours(debutJour(new Date(c)), 14)
-    fenetres.push({ debut, fin: ajouterJours(debut, DUREE_PHASE_JOURS), raison: `Changement de traitement du ${fmtDate(c)}` })
+    fenetres.push({ debut, fin: ajouterJours(debut, DUREE_PHASE_JOURS), raison: `Treatment change on ${fmtDate(c)}` })
   }
   for (const p of e.phases) {
     if (p.patientId !== patient.id) continue
@@ -134,17 +134,17 @@ export function journee(e: EtatApp, patient: Patient, now: Date): Journee {
     debut.setHours(5, 0, 0, 0)
     const statut: StatutTache = m ? 'fait' : premiere ? 'manquee' : now >= debut ? 'maintenant' : 'a_venir'
     taches.push({ id: idDe('reveil'), moment: 'reveil', statut, debut, finConseillee: horairesDuJour[0] ?? null,
-      quand: 'Dès le réveil, avant de prendre votre 1er médicament', mesureId: m?.id })
+      quand: 'As soon as you wake up, before your first medication', mesureId: m?.id })
   }
 
   // 2. 1 h à 1 h 30 après la 1re prise
   {
     const m = mesureDe('pic_matin')
     const base = { id: idDe('pic_matin'), moment: 'pic_matin' as const, mesureId: m?.id }
-    if (m) taches.push({ ...base, statut: 'fait', debut: null, finConseillee: null, quand: 'Fait' })
+    if (m) taches.push({ ...base, statut: 'fait', debut: null, finConseillee: null, quand: 'Done' })
     else if (!premiere) taches.push({ ...base, statut: 'attente_prise', debut: null, finConseillee: null,
-      quand: '1 h à 1 h 30 après votre 1re prise' })
-    else taches.push({ ...base, ...fenetrePic(premiere, now), quand: '1 h à 1 h 30 après votre 1re prise' })
+      quand: '1 to 1.5 hours after your first dose' })
+    else taches.push({ ...base, ...fenetrePic(premiere, now), quand: '1 to 1.5 hours after your first dose' })
   }
 
   if (info.phase === 'intensive') {
@@ -160,12 +160,12 @@ export function journee(e: EtatApp, patient: Patient, now: Date): Journee {
       const debutFin = ajouterMinutes(prevue, -AVANCE_FIN_DOSE)
       const statutFin: StatutTache = mFin ? 'fait' : heurePriseAprem ? 'manquee' : now >= debutFin ? 'maintenant' : 'a_venir'
       taches.push({ id: idDe('fin_dose'), moment: 'fin_dose', statut: statutFin, debut: debutFin, finConseillee: prevue,
-        quand: `Juste avant votre prise de ${hAprem}`, mesureId: mFin?.id })
+        quand: `Just before your ${hAprem} dose`, mesureId: mFin?.id })
 
       // 4. 1 h à 1 h 30 après cette prise
       const mPic = mesureDe('pic_aprem')
       const base = { id: idDe('pic_aprem'), moment: 'pic_aprem' as const, mesureId: mPic?.id,
-        quand: `1 h à 1 h 30 après votre prise de ${hAprem}` }
+        quand: `1 to 1.5 hours after your ${hAprem} dose` }
       if (mPic) taches.push({ ...base, statut: 'fait', debut: null, finConseillee: null })
       else if (!heurePriseAprem) taches.push({ ...base, statut: 'attente_prise', debut: null, finConseillee: null })
       else taches.push({ ...base, ...fenetrePic(heurePriseAprem, now) })
@@ -218,6 +218,6 @@ export function horsHoraire(m: Mesure): boolean {
 /** « 35 min trop tôt », « 1 h 10 trop tard ». */
 export function texteEcart(minutes: number): string {
   const a = Math.abs(minutes)
-  const duree = a < 60 ? `${a} min` : `${Math.floor(a / 60)} h${a % 60 ? ` ${String(a % 60).padStart(2, '0')}` : ''}`
-  return `${duree} trop ${minutes < 0 ? 'tôt' : 'tard'}`
+  const duree = a < 60 ? `${a} min` : `${Math.floor(a / 60)}h${a % 60 ? String(a % 60).padStart(2, '0') : ''}`
+  return `${duree} too ${minutes < 0 ? 'early' : 'late'}`
 }

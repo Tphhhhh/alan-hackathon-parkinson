@@ -49,13 +49,13 @@ export function Demo() {
     <div className="demo">
       <header className="demo-haut">
         <span className="marque demo-marque">Rainette</span>
-        <div className="demo-bascule" role="tablist" aria-label="Choisir la vue">
+        <div className="demo-bascule" role="tablist" aria-label="Choose the view">
           <button role="tab" aria-selected={vue === 'patient'} className={vue === 'patient' ? 'actif' : ''} onClick={() => setVue('patient')}>
-            Côté patient
+            Patient
           </button>
           <button role="tab" aria-selected={vue === 'medecin'} className={vue === 'medecin' ? 'actif' : ''} onClick={() => setVue('medecin')}>
-            Côté médecin
-            {nouveau && <span className="demo-nouveau">nouveau score</span>}
+            Doctor
+            {nouveau && <span className="demo-nouveau">new score</span>}
           </button>
         </div>
         <span className="demo-marque-espace" />
@@ -66,11 +66,11 @@ export function Demo() {
           <div style={{ width: CADRE.largeur * echelle, height: CADRE.hauteur * echelle }}>
             <div className="demo-telephone" style={{ width: ECRAN.largeur, height: ECRAN.hauteur, borderWidth: BORD, transform: `scale(${echelle})` }}>
               <div className="demo-encoche" aria-hidden="true" />
-              <iframe src="/patient" title="Espace patient sur téléphone" allow="camera; microphone; fullscreen" />
+              <iframe src="/patient" title="Patient app on a phone" allow="camera; microphone; fullscreen" />
             </div>
           </div>
         </div>
-        <iframe className="demo-medecin" hidden={vue !== 'medecin'} src={`/soignant/patient/${PATIENTE_DEMO}`} title="Espace médecin" />
+        <iframe className="demo-medecin" hidden={vue !== 'medecin'} src="/doctor" title="Doctor view" />
       </div>
     </div>
   )

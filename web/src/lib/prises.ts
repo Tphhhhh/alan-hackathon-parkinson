@@ -29,7 +29,7 @@ export interface PrisePrevue {
 
 export function libellePrise(horaire: string): string {
   const [h, m] = horaire.split(':').map(Number)
-  return m ? `de ${h} h ${String(m).padStart(2, '0')}` : `de ${h} h`
+  return `${h}:${String(m).padStart(2, '0')}`
 }
 
 /** Les prises prévues aujourd'hui et leur état. */

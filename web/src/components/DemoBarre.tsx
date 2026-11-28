@@ -24,22 +24,22 @@ export function DemoBarre() {
   if (!visible || window.self !== window.top) return null
   return (
     <div className="demo-barre">
-      <span className="etiquette">DÉMO</span>
+      <span className="etiquette">DEMO</span>
       <span>
-        Heure simulée : <strong>{fmtDateCourte(now)} · {fmtHeure(now)}</strong>
-        {e.decalageMinutes !== 0 && <> (décalage {e.decalageMinutes > 0 ? '+' : ''}{Math.round(e.decalageMinutes / 6) / 10} h)</>}
+        Simulated time: <strong>{fmtDateCourte(now)} · {fmtHeure(now)}</strong>
+        {e.decalageMinutes !== 0 && <> (offset {e.decalageMinutes > 0 ? '+' : ''}{Math.round(e.decalageMinutes / 6) / 10} h)</>}
       </span>
       <button onClick={() => avancerHorloge(15)}>+15 min</button>
       <button onClick={() => avancerHorloge(60)}>+1 h</button>
       <button onClick={() => avancerHorloge(180)}>+3 h</button>
-      <button onClick={allerDemainMatin}>Demain 7:00</button>
-      {e.decalageMinutes !== 0 && <button onClick={heureReelle}>Heure réelle</button>}
+      <button onClick={allerDemainMatin}>Tomorrow 7:00</button>
+      {e.decalageMinutes !== 0 && <button onClick={heureReelle}>Real time</button>}
       <span className="espace" />
-      <Link to="/patient" target="_blank">Ouvrir l'espace patient ↗</Link>
-      <Link to="/demo" target="_blank">Démo patient · médecin ↗</Link>
-      <Link to="/soignant" target="_blank">Ouvrir l'espace soignant ↗</Link>
-      <button onClick={() => { if (confirm('Effacer toutes les données et recharger les patients de démo ?')) reinitialiserDemo() }}>
-        Réinitialiser la démo
+      <Link to="/patient" target="_blank">Open patient app ↗</Link>
+      <Link to="/demo" target="_blank">Patient · doctor demo ↗</Link>
+      <Link to="/soignant" target="_blank">Open doctor app ↗</Link>
+      <button onClick={() => { if (confirm('Erase all data and reload the demo patients?')) reinitialiserDemo() }}>
+        Reset demo
       </button>
     </div>
   )

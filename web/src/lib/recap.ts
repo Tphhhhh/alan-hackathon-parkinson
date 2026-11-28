@@ -52,10 +52,10 @@ export function recapJour(e: EtatApp, patient: Patient, jour: Date, now: Date): 
     const heure = pr.prise && pr.prise.confirmee !== false ? new Date(pr.prise.heure) : pr.prevue
     const etat: EtatLigne = pr.statut === 'faite' ? 'fait' : pr.statut === 'maintenant' ? (p === 'passe' ? 'manque' : 'maintenant') : 'a_venir'
     const detail = etat === 'fait'
-      ? (pr.prise?.confirmee === false ? `Pris vers ${fmtHeure(pr.prevue)}` : `Pris à ${fmtHeure(heure)}`)
-      : etat === 'manque' ? 'Pas noté' : etat === 'maintenant' ? "C'est l'heure" : 'À venir'
+      ? (pr.prise?.confirmee === false ? `Taken around ${fmtHeure(pr.prevue)}` : `Taken at ${fmtHeure(heure)}`)
+      : etat === 'manque' ? 'Not recorded' : etat === 'maintenant' ? "It's time" : 'Coming up'
     // Prise faite : on affiche l'heure réelle (celle de « C'est fait ») ; sinon l'heure prévue.
-    lignes.push({ id: pr.id, type: 'prise', heure: etat === 'fait' ? heure : pr.prevue, tri: heure.getTime(), groupe: i, ordre: 1, titre: 'Médicament', etat, detail, prise: pr })
+    lignes.push({ id: pr.id, type: 'prise', heure: etat === 'fait' ? heure : pr.prevue, tri: heure.getTime(), groupe: i, ordre: 1, titre: 'Medication', etat, detail, prise: pr })
   }
 
   for (const t of journee(e, patient, ref).taches) {
@@ -66,9 +66,9 @@ export function recapJour(e: EtatApp, patient: Patient, jour: Date, now: Date): 
     const tri = heure ? heure.getTime() : ajouterMinutes(aHoraire(prevuePrise ?? '08:00', jour), 60).getTime()
     const etat: EtatLigne = t.statut === 'fait' ? 'fait' : t.statut === 'manquee' ? 'manque'
       : t.statut === 'maintenant' ? (p === 'passe' ? 'manque' : 'maintenant') : 'a_venir'
-    const detail = etat === 'fait' ? `Faite à ${fmtHeure(heure!)}` : etat === 'manque' ? 'Pas faite'
-      : etat === 'maintenant' ? 'À faire maintenant' : t.debut && t.statut === 'a_venir' ? `À partir de ${fmtHeure(t.debut)}` : '1 h après la prise'
-    lignes.push({ id: t.id, type: 'video', heure: etat === 'fait' ? heure : t.debut, tri, groupe: GROUPE[t.moment]?.[0] ?? 0, ordre: GROUPE[t.moment]?.[1] ?? 3, titre: `Vidéo · ${LIBELLES_MOMENT[t.moment]}`, etat, detail, tache: t })
+    const detail = etat === 'fait' ? `Done at ${fmtHeure(heure!)}` : etat === 'manque' ? 'Not done'
+      : etat === 'maintenant' ? 'Do it now' : t.debut && t.statut === 'a_venir' ? `From ${fmtHeure(t.debut)}` : '1 hour after your dose'
+    lignes.push({ id: t.id, type: 'video', heure: etat === 'fait' ? heure : t.debut, tri, groupe: GROUPE[t.moment]?.[0] ?? 0, ordre: GROUPE[t.moment]?.[1] ?? 3, titre: `Video · ${LIBELLES_MOMENT[t.moment]}`, etat, detail, tache: t })
   }
 
   // Vidéos « je me sens bloqué(e) » faites ce jour-là.
@@ -78,7 +78,7 @@ export function recapJour(e: EtatApp, patient: Patient, jour: Date, now: Date): 
     // Rattachée à la dernière prise prévue avant la vidéo.
     const hh = `${String(heure.getHours()).padStart(2, '0')}:${String(heure.getMinutes()).padStart(2, '0')}`
     const groupe = Math.max(0, horaires.filter((h) => h <= hh).length - 1)
-    lignes.push({ id: m.id, type: 'video', heure, tri: heure.getTime(), groupe, ordre: 3, titre: `Vidéo · ${LIBELLES_MOMENT.demande}`, etat: 'fait', detail: `Faite à ${fmtHeure(heure)}` })
+    lignes.push({ id: m.id, type: 'video', heure, tri: heure.getTime(), groupe, ordre: 3, titre: `Video · ${LIBELLES_MOMENT.demande}`, etat: 'fait', detail: `Done at ${fmtHeure(heure)}` })
   }
 
   // Un jour passé n'a plus rien « à venir » : ce qui n'a pas été fait est manqué.
@@ -86,7 +86,7 @@ export function recapJour(e: EtatApp, patient: Patient, jour: Date, now: Date): 
     for (const l of lignes) {
       if (l.etat !== 'a_venir') continue
       l.etat = 'manque'
-      l.detail = l.type === 'prise' ? 'Pas noté' : 'Pas faite'
+      l.detail = l.type === 'prise' ? 'Not recorded' : 'Not done'
     }
   }
   return lignes.sort((a, b) => a.groupe - b.groupe || a.ordre - b.ordre || a.tri - b.tri)

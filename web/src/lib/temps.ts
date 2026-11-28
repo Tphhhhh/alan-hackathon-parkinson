@@ -38,19 +38,19 @@ export function cleJour(d: Date): string {
 }
 
 export function fmtHeure(d: Date | string): string {
-  return new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
 export function fmtDate(d: Date | string): string {
-  return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+  return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
 }
 
 export function fmtDateCourte(d: Date | string): string {
-  return new Date(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+  return new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
 export function fmtDateLongue(d: Date | string): string {
-  return new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
 export function fmtDuree(minutes: number): string {
@@ -58,7 +58,7 @@ export function fmtDuree(minutes: number): string {
   if (m < 60) return `${m} min`
   const h = Math.floor(m / 60)
   const r = m % 60
-  return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`
+  return r ? `${h}h${String(r).padStart(2, '0')}` : `${h}h`
 }
 
 /** Heure décimale (14.5 pour 14:30), utile pour les graphiques d'une journée. */
