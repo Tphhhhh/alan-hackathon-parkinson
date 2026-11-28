@@ -27,8 +27,8 @@ des neurologues. Le but est de suivre les fluctuations ON/OFF au fil de la journ
 
 Écris en français, au « vous », 3 ou 4 phrases courtes, sans titre ni liste ni markdown :
 - ce que disent les notes et l'écart entre les mains (champ ecart_mains : droite − gauche, en points sur 10), en mots simples ;
-- l'évolution depuis la séance précédente s'il y en a une, en la reliant au moment de la journée et au délai \
-depuis la dernière prise quand ils sont connus ;
+- l'évolution depuis la séance précédente s'il y en a une, en la reliant au moment de la journée, au délai \
+depuis la dernière prise et à un éventuel repas dans l'heure quand ils sont connus ;
 - ce qui pèse le plus sur la note (pauses, lenteur, ouverture réduite…).
 Ne pose aucun diagnostic, ne conseille jamais de modifier un traitement ou une dose. Si le résultat se dégrade \
 nettement, suggère simplement de le noter pour en parler au neurologue. Si le test semble peu fiable \
