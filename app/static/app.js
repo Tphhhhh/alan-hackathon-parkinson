@@ -354,14 +354,21 @@ function drawBars(handKey, taps) {
   const max = Math.max(60, ...taps.map((t) => t.amplitude));
   const gap = 5 * r;
   const bw = (W - gap * (taps.length - 1)) / taps.length;
+  const yBase = H - 3 * r;   // les barres reposent sur une ligne de base visible (et non sur le bord du canevas)
+  ctx.strokeStyle = "#d5dae5";
+  ctx.lineWidth = r;
+  ctx.beginPath();
+  ctx.moveTo(0, yBase);
+  ctx.lineTo(W, yBase);
+  ctx.stroke();
   taps.forEach((t, k) => {
-    const h = (t.amplitude / max) * (H - 16 * r);
+    const h = (t.amplitude / max) * (yBase - 16 * r);
     ctx.fillStyle = HAND_COLORS[handKey];
-    ctx.fillRect(k * (bw + gap), H - h, bw, h);
+    ctx.fillRect(k * (bw + gap), yBase - h, bw, h);
     ctx.fillStyle = "#5d6679";
     ctx.font = `${10 * r}px system-ui`;
     ctx.textAlign = "center";
-    ctx.fillText(`${Math.round(t.amplitude)}°`, k * (bw + gap) + bw / 2, H - h - 3 * r);
+    ctx.fillText(`${Math.round(t.amplitude)}°`, k * (bw + gap) + bw / 2, yBase - h - 3 * r);
   });
 }
 
