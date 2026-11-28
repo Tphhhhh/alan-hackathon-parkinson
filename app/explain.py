@@ -62,18 +62,19 @@ def explain(rows, previous):
         try:
             return {"text": _claude(url, key, model, data), "source": "claude", "model": model}
         except Exception as exc:  # passerelle injoignable, clé refusée… : la démo continue avec le texte modèle
-            return {"text": template(data), "source": "modele", "error": f"{type(exc).__name__}: {exc}"[:200]}
+            return {"text": template(data), "source": "modele", "error": f"{type(exc).__name__}: {exc}"[:400]}
     return {"text": template(data), "source": "modele"}
 
 
 def _claude(url, key, model, data):
-    client = anthropic.Anthropic(base_url=url, api_key=key, timeout=25.0, max_retries=1)
+    client = anthropic.Anthropic(base_url=url, api_key=key, timeout=40.0, max_retries=1)
     msg = client.messages.create(
-        model=model, max_tokens=400, system=SYSTEM,
+        model=model, max_tokens=1500, system=SYSTEM,
         messages=[{"role": "user", "content": "Résultat de la séance :\n" + json.dumps(data, ensure_ascii=False)}])
-    text = "".join(b.text for b in msg.content if b.type == "text").strip()
-    if not text:
-        raise RuntimeError("réponse vide")
+    text = "".join((getattr(b, "text", None) or "") for b in msg.content if b.type == "text").strip()
+    if not text:  # on renvoie de quoi comprendre : raison d'arrêt et types de blocs reçus
+        raise RuntimeError(f"réponse vide (stop_reason={msg.stop_reason}, "
+                           f"blocs={[b.type for b in msg.content]}, usage={getattr(msg, 'usage', None)})")
     return text
 
 
