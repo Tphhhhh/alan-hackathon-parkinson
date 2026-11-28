@@ -70,12 +70,12 @@ app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0
 
 class Hand(BaseModel):
     label: str
-    score: float
+    score: float = Field(ge=0.0, le=1.0)  # confiance MediaPipe, toujours entre 0 et 1
     points: list[list[float]] = Field(min_length=21, max_length=21)  # 21 repères [x, y] normalisés
 
 
 class Frame(BaseModel):
-    t: float               # horodatage en ms
+    t: float = Field(ge=0, allow_inf_nan=False)  # horodatage en ms : fini et positif (pas de NaN/inf)
     hands: list[Hand]
 
 
