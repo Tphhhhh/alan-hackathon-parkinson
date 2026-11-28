@@ -137,7 +137,10 @@ def api_score(req: ScoreRequest):
     except ValueError as exc:
         raise HTTPException(422, str(exc))
 
-    result = score.score_series(data)
+    try:
+        result = score.score_series(data)
+    except Exception as exc:  # calcul inattendu : erreur JSON propre plutôt qu'une exception non gérée
+        raise HTTPException(500, f"échec du calcul de la note : {exc}")
     result.pop("features", None)
     result.update(session_id=req.session_id, hand=req.hand, source_fps=data["source_fps"], cropped_s=data["cropped_s"],
                   labels_seen=_labels_seen(frames), context=req.context.model_dump() if req.context else None,
