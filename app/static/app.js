@@ -194,7 +194,7 @@ function countTap(a, ts) {
       tap.open = false;
       tap.peaks.push(tap.peak);
       tapMarks.push(ts);
-      $("tapCount").textContent = tap.peaks.length;
+      $("tapCount").textContent = Math.min(tap.peaks.length, TARGET_TAPS);   // plafonné : pas de « 11 / 10 » pendant le délai de fin
       showLiveRate();
       if (tap.peaks.length >= TARGET_TAPS && !tap.doneAt) tap.doneAt = ts;
     }
