@@ -371,6 +371,7 @@ def test_explain_facts_signe_ecart_mains_et_template():
     assert d["moment"] == "en fin de dose" and d["minutes_depuis_la_prise"] == 170
     t = explain.template(d)
     assert "main gauche" in t and "plus ralentie" in t and "3,0" in t
+    assert "Moment de la journée : en fin de dose" in t and "170 min après la dernière prise" in t
 
     # une seule main valide : pas d'écart, pas de crash
     d1 = explain.facts([row("right", 9.0, "2026-11-28T10:00:00", ctx)], None)
