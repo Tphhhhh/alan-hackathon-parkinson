@@ -637,3 +637,47 @@ def test_api_config_expose_les_limites_reelles_du_schema_pydantic():
     assert c["largeur_max_px"] == schema["width"].get("maximum") == 16384
     assert c["hauteur_max_px"] == schema["height"].get("maximum") == 16384
     assert c["mains_max_par_image"] == server.Frame.model_json_schema()["properties"]["hands"].get("maxItems") == 2
+
+
+def test_api_ask_refuse_proprement_sans_cle_puis_chioche_la_passerelle(tmp_path, monkeypatch):
+    """GET /api/ask : 500 explicite si HACKATHON_AI_* absent ; sinon forward à la passerelle
+    (/v1/messages, en-tête x-api-key, question recopiée) et renvoie {"answer": ...}."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.delenv("HACKATHON_AI_BASE_URL", raising=False)
+    monkeypatch.delenv("HACKATHON_AI_KEY", raising=False)
+    client = TestClient(server.app)
+    r = client.get("/api/ask", params={"q": "bonjour"})
+    assert r.status_code == 500 and "HACKATHON_AI" in r.text
+
+    seen = {}
+
+    class Gateway(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.update(path=self.path, key=self.headers.get("x-api-key"), version=self.headers.get("anthropic-version"),
+                        body=json.loads(self.rfile.read(int(self.headers["content-length"]))))
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"content": [{"type": "text", "text": "Bonjour !"}]}).encode())
+
+        def log_message(self, *a):
+            pass
+
+    gw = HTTPServer(("127.0.0.1", 0), Gateway)
+    threading.Thread(target=gw.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("HACKATHON_AI_BASE_URL", f"http://127.0.0.1:{gw.server_port}")
+        monkeypatch.setenv("HACKATHON_AI_KEY", "sk-ask")
+        out = client.get("/api/ask", params={"q": "Dis bonjour"}).json()
+        assert out == {"answer": "Bonjour !"}
+        assert seen["path"] == "/v1/messages" and seen["key"] == "sk-ask" and seen["version"] == "2023-06-01"
+        assert seen["body"]["messages"][0]["content"] == "Dis bonjour" and seen["body"]["model"] == "claude-sonnet"
+    finally:
+        gw.shutdown()
