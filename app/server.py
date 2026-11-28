@@ -365,6 +365,30 @@ def api_stats(hand: Optional[str] = None):
     }
 
 
+@app.get("/api/trend")
+def api_trend(days: int = 30):
+    """Évolution de la note sur 10 par jour (moyenne des tests ok du jour, mains confondues, pire zone) :
+    ?days=N ne renvoie que les N derniers jours avec des données (défaut 30, 422 si < 1)."""
+    if days < 1:
+        raise HTTPException(422, f"days doit valoir au moins 1, reçu : {days}")
+    par_jour = {}
+    for r in api_sessions(ok=True):
+        if r.get("score10") is None:
+            continue
+        jour = str(r.get("timestamp") or "")[:10]  # « AAAA-MM-JJ » en tête du timestamp ISO
+        if not jour:
+            continue
+        g = par_jour.setdefault(jour, {"total": 0.0, "tests": 0, "zones": []})
+        g["total"] += r["score10"]
+        g["tests"] += 1
+        if r.get("zone") is not None:
+            g["zones"].append(r["zone"])
+    out = [{"date": jour, "tests": g["tests"], "score10_moyenne": round(g["total"] / g["tests"], 2),
+            "pire_zone": max(g["zones"]) if g["zones"] else None}
+           for jour, g in sorted(par_jour.items())]
+    return out[-days:]
+
+
 @app.get("/api/config")
 def api_config():
     """Contraintes publiques de l'API de test : la page valide avant d'envoyer sans recopier les limites en dur.
