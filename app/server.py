@@ -85,6 +85,13 @@ class Context(BaseModel):
     minutes_since_dose: Optional[int] = None  # envoyé par l'app web
     meal_last_hour: Optional[bool] = None
 
+    @field_validator("moment")
+    @classmethod
+    def _moment_connu(cls, v):
+        if v is not None and v not in explain.MOMENTS:
+            raise ValueError(f"moment inconnu : {v!r} (attendu : {' | '.join(explain.MOMENTS)})")
+        return v
+
     @field_validator("last_dose")
     @classmethod
     def _heure_valide(cls, v):
