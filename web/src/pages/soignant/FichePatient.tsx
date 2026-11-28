@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import type { Medicament, Patient } from '../../types'
 import { alertes, declenchementBloque, sessions } from '../../lib/alertes'
 import { constats, joursIntensifs, mesuresDuJour, mesuresPatient, tableauDoses } from '../../lib/analyse'
-import { DUREE_PHASE_JOURS, LIBELLES_MOMENT_SOIGNANT, phaseDuJour, prisesDuJour } from '../../lib/protocole'
+import { DUREE_PHASE_JOURS, horsHoraire, LIBELLES_MOMENT_SOIGNANT, phaseDuJour, prisesDuJour, texteEcart } from '../../lib/protocole'
 import { ajouterPhase, majPatient, uid, useEtat, useMaintenant } from '../../lib/store'
 import { LIBELLES_DETAILS } from '../../lib/courbe'
 import { MODELE_REEL } from '../../model'
@@ -168,7 +168,15 @@ function Fiche({ patient }: { patient: Patient }) {
               {[...toutes].reverse().slice(0, 12).map((m) => (
                 <tr key={m.id}>
                   <td className="petit">{fmtDateCourte(m.heure)} · {fmtHeure(m.heure)}</td>
-                  <td className="petit">{LIBELLES_MOMENT_SOIGNANT[m.moment]}</td>
+                  <td className="petit">
+                    {LIBELLES_MOMENT_SOIGNANT[m.moment]}
+                    {/* Vidéo filmée loin de son heure prévue : affichée, mais exclue des moyennes et des alertes. */}
+                    {horsHoraire(m) && (
+                      <span className="pastille pastille-intensive" style={{ marginLeft: 6 }} title="Exclue des moyennes et des alertes">
+                        hors horaire · {texteEcart(m.ecartPrevuMin!)}
+                      </span>
+                    )}
+                  </td>
                   <td className="petit">{m.minutesDepuisPrise === null ? '—' : fmtDuree(m.minutesDepuisPrise)}</td>
                   <td className="petit">{m.repas ? 'oui' : 'non'}</td>
                   <td><strong>{fr1(m.score)}</strong>{m.mouvementsInvolontaires && <span className="pastille pastille-alerte" style={{ marginLeft: 6 }}>involontaires</span>}</td>

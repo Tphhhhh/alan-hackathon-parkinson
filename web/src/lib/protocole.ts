@@ -1,13 +1,14 @@
 // Protocole de tournage (voir CONTEXTE.md) : quelle phase, quelles vidéos aujourd'hui, et quand.
 
-import type { EtatApp, Moment, Patient, Phase, Prise } from '../types'
+import type { EtatApp, Mesure, Moment, Patient, Phase, Prise } from '../types'
 import { ajouterJours, ajouterMinutes, aHoraire, cleJour, debutJour, fmtDate, memeJour, MINUTE } from './temps'
 
 export const LIBELLES_MOMENT: Record<Moment, string> = {
   reveil: 'Au réveil',
-  pic_matin: 'Après la 1re prise',
+  // « 1 h » : début de la fenêtre de la vidéo (DELAI_PIC_DEBUT), c'est aussi l'heure du rappel.
+  pic_matin: '1 h après la 1re prise',
   fin_dose: "Avant la prise de l'après-midi",
-  pic_aprem: "Après la prise de l'après-midi",
+  pic_aprem: "1 h après la prise de l'après-midi",
   demande: 'Je me sens bloqué(e)',
 }
 
@@ -172,4 +173,51 @@ export function journee(e: EtatApp, patient: Patient, now: Date): Journee {
   }
 
   return { info, jourVideo, taches, prochainePrise }
+}
+
+// ---------------------------------------------------------------------------
+// Écart à l'heure prévue. Le patient peut filmer à tout moment ; une vidéo trop loin de sa fenêtre
+// ne mesure plus la même chose (par exemple « 1 h après la prise » filmée avant que le médicament agisse).
+// Elle reste affichée au soignant, mais elle est exclue des moyennes et des alertes.
+
+/** Au-delà de cet écart (en minutes), la vidéo est « hors horaire ». */
+export const TOLERANCE_ECART_MIN = 15
+
+/** Écart (minutes) entre l'heure de la vidéo et sa fenêtre prévue : < 0 trop tôt, > 0 trop tard, 0 dans la fenêtre. */
+export function ecartHeurePrevue(e: EtatApp, patient: Patient, moment: Moment, heure: Date): number | null {
+  if (moment === 'demande') return null
+  const ecart = (debut: Date, fin: Date) => {
+    if (heure < debut) return -Math.round((debut.getTime() - heure.getTime()) / MINUTE)
+    if (heure > fin) return Math.round((heure.getTime() - fin.getTime()) / MINUTE)
+    return 0
+  }
+  const prises = prisesDuJour(e, patient.id, heure).filter((p) => new Date(p.heure) <= heure)
+  const horaires = [...patient.horaires].sort()
+
+  if (moment === 'reveil') {
+    // Avant la 1re prise : si une prise a déjà eu lieu, la vidéo est trop tardive.
+    const debut = debutJour(heure)
+    debut.setHours(5, 0, 0, 0)
+    const fin = prises[0] ? new Date(prises[0].heure) : horaires[0] ? aHoraire(horaires[0], heure) : heure
+    return ecart(debut, fin)
+  }
+  const tache = journee(e, patient, heure).taches.find((t) => t.moment === moment)
+  if (tache?.debut && tache.finConseillee) return ecart(tache.debut, tache.finConseillee)
+  // Vidéo « après la prise » filmée alors qu'aucune prise n'est notée : on se base sur l'horaire prévu.
+  const h = moment === 'pic_matin' ? horaires[0] : moment === 'pic_aprem' ? horaireApresMidi(patient) : null
+  if (!h) return null
+  const prise = aHoraire(h, heure)
+  return ecart(ajouterMinutes(prise, DELAI_PIC_DEBUT), ajouterMinutes(prise, DELAI_PIC_FIN))
+}
+
+/** Vidéo filmée trop loin de son heure prévue : exclue des moyennes et des alertes. */
+export function horsHoraire(m: Mesure): boolean {
+  return m.ecartPrevuMin != null && Math.abs(m.ecartPrevuMin) > TOLERANCE_ECART_MIN
+}
+
+/** « 35 min trop tôt », « 1 h 10 trop tard ». */
+export function texteEcart(minutes: number): string {
+  const a = Math.abs(minutes)
+  const duree = a < 60 ? `${a} min` : `${Math.floor(a / 60)} h${a % 60 ? ` ${String(a % 60).padStart(2, '0')}` : ''}`
+  return `${duree} trop ${minutes < 0 ? 'tôt' : 'tard'}`
 }

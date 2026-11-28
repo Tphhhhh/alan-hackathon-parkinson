@@ -1,7 +1,7 @@
 // Déclencheurs automatiques et règles anti-fausses alertes (voir CONTEXTE.md).
 
 import type { EtatApp, Patient, PhaseIntensive } from '../types'
-import { phaseDuJour, DUREE_PHASE_JOURS } from './protocole'
+import { horsHoraire, phaseDuJour, DUREE_PHASE_JOURS } from './protocole'
 import { ajouterJours, cleJour, debutJour, fmtDate, JOUR } from './temps'
 
 export interface Session {
@@ -20,6 +20,7 @@ export function sessions(e: EtatApp, patientId: string, jusqua: Date): Session[]
   const parJour = new Map<string, Session>()
   for (const m of e.mesures) {
     if (m.patientId !== patientId || (m.moment !== 'reveil' && m.moment !== 'pic_matin')) continue
+    if (horsHoraire(m)) continue // filmée trop loin de son heure prévue : ne compte pas
     const d = new Date(m.heure)
     if (d > jusqua) continue
     const cle = cleJour(d)

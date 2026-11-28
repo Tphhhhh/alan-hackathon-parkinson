@@ -95,7 +95,7 @@ export function Rapport() {
         </table>
 
         <p className="discret" style={{ fontSize: 10.5, marginTop: 16, borderTop: '1px solid var(--trait)', paddingTop: 8 }}>
-          Mesures issues d'un test vidéo de 30 s (tapotements pouce-index, item 3.4 du MDS-UPDRS) fait à domicile, comparées
+          Rapport généré par Rainette. Mesures issues d'un test vidéo de 30 s (tapotements pouce-index, item 3.4 du MDS-UPDRS) fait à domicile, comparées
           à l'historique du patient. Aide au suivi : ne remplace pas l'examen clinique. L'application ne modifie jamais le traitement.
           {info.phase === 'intensive' && ' Phase intensive en cours : le rapport se complète chaque jour.'}
           {!MODELE_REEL && ' Prototype : scores simulés, modèle d’analyse vidéo en cours d’intégration.'}

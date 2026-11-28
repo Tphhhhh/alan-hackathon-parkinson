@@ -22,7 +22,7 @@ export function NouveauPatient() {
   const [naissance, setNaissance] = useState('1958')
   const [diagnostic, setDiagnostic] = useState('2020')
   const [traitement, setTraitement] = useState<Medicament[]>([{ nom: 'Modopar (lévodopa/bensérazide)', dose: '125 mg × 4 par jour' }])
-  const [horaires, setHoraires] = useState(['08:00', '12:00', '16:00', '20:00'])
+  const [horaires, setHoraires] = useState(['08:00', '14:00'])
   const [rdv, setRdv] = useState('')
   const [jours, setJours] = useState([1, 4])
   const [cree, setCree] = useState<Patient | null>(null)

@@ -4,7 +4,8 @@ export function Accueil() {
   return (
     <div className="accueil">
       <img src="/mascotte/coucou.webp" alt="" style={{ height: 170, display: 'block', marginBottom: 12 }} />
-      <p className="titre-section">Hackathon Alan · Suivi Parkinson</p>
+      <p className="marque marque-grande">Rainette</p>
+      <p className="titre-section">Suivi Parkinson · Hackathon Alan</p>
       <h1>Le suivi ON / OFF entre deux consultations, avec une vidéo de 30 secondes.</h1>
       <p className="discret" style={{ marginTop: 14, fontSize: 17 }}>
         Le patient note ses prises et se filme aux moments clés. Le soignant voit à quelle heure l'effet de chaque
@@ -15,7 +16,7 @@ export function Accueil() {
           <div className="carte">
             <span className="pastille pastille-entretien">Patient ou aidant</span>
             <h2>Espace patient</h2>
-            <p className="discret">« J'ai pris mon médicament », rappels pour se filmer, test vidéo guidé.</p>
+            <p className="discret">Rappels de médicament et de vidéo, test vidéo guidé, « Je me sens bloqué(e) ».</p>
           </div>
         </Link>
         <Link to="/soignant">

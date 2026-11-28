@@ -49,7 +49,12 @@ export interface PhaseIntensive {
 export interface Prise {
   id: string
   patientId: string
+  /** Heure de la prise : l'heure prévue tant que le patient n'a pas confirmé, puis l'heure où il a appuyé sur « C'est fait ». */
   heure: string
+  /** Heure prévue (ISO) à laquelle cette prise correspond. Absent pour l'historique de démo. */
+  prevue?: string
+  /** false : prise supposée faite à l'heure prévue, le patient n'a pas (encore) confirmé. */
+  confirmee?: boolean
 }
 
 export interface Mesure {
@@ -67,6 +72,11 @@ export interface Mesure {
   mouvementsInvolontaires: boolean
   details: Record<string, number>
   source: 'modele' | 'simule'
+  /**
+   * Écart avec la fenêtre prévue par le protocole, en minutes : négatif si filmée trop tôt, positif si trop tard,
+   * 0 si dans la fenêtre, null si sans objet (vidéo « je me sens bloqué(e) ») ou inconnu (historique de démo).
+   */
+  ecartPrevuMin?: number | null
 }
 
 export interface Signalement {

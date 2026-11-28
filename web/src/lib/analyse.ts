@@ -1,7 +1,7 @@
 // Calculs pour l'interface soignant et le rapport d'une page.
 
 import type { EtatApp, Mesure, Moment, Patient } from '../types'
-import { horaireApresMidi, phaseDuJour } from './protocole'
+import { horaireApresMidi, horsHoraire, phaseDuJour } from './protocole'
 import { sessions } from './alertes'
 import { aHoraire, ajouterJours, cleJour, debutJour, fmtDuree, memeJour, MINUTE } from './temps'
 
@@ -44,7 +44,8 @@ function moyenneMoment(ms: Mesure[], moment: Moment, filtre?: (m: Mesure) => boo
 export function constats(e: EtatApp, patient: Patient, now: Date): Constat[] {
   const res: Constat[] = []
   const jours = joursIntensifs(e, patient, now).slice(0, 7)
-  const ms = jours.flatMap((j) => mesuresDuJour(e, patient.id, j))
+  // Les vidéos filmées trop loin de leur heure prévue ne comptent pas dans les moyennes.
+  const ms = jours.flatMap((j) => mesuresDuJour(e, patient.id, j)).filter((m) => !horsHoraire(m))
   const reveil = moyenneMoment(ms, 'reveil')
   const picMatin = moyenneMoment(ms, 'pic_matin', (m) => !m.repas)
   const finDose = moyenneMoment(ms, 'fin_dose')
@@ -123,7 +124,8 @@ export function tableauDoses(e: EtatApp, patient: Patient, now: Date, nbJours = 
 /** Moyenne par moment sur les jours intensifs, pour la « journée type » du rapport. */
 export function journeeType(e: EtatApp, patient: Patient, now: Date): { moment: Moment; heure: number; score: number }[] {
   const jours = joursIntensifs(e, patient, now).slice(0, 7)
-  const ms = jours.flatMap((j) => mesuresDuJour(e, patient.id, j))
+  // Les vidéos filmées trop loin de leur heure prévue ne comptent pas dans les moyennes.
+  const ms = jours.flatMap((j) => mesuresDuJour(e, patient.id, j)).filter((m) => !horsHoraire(m))
   const moments: Moment[] = ['reveil', 'pic_matin', 'fin_dose', 'pic_aprem']
   const res: { moment: Moment; heure: number; score: number }[] = []
   for (const mo of moments) {

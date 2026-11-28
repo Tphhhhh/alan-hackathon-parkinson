@@ -108,8 +108,13 @@ export function heureReelle() {
   modifier((e) => ({ ...e, decalageMinutes: 0 }))
 }
 
+/** Recharge les patients d'exemple et place l'horloge à 7 h ce matin :
+ *  la démo s'ouvre sur la demande de vidéo « au réveil ». */
 export function reinitialiserDemo() {
-  etat = creerEtatDemo(new Date())
+  const septHeures = debutJour(new Date())
+  septHeures.setHours(7, 0, 0, 0)
+  // Décalage non arrondi : l'horloge démarre à 7:00:00 pile, et « +1 h » tombe bien sur 8:00.
+  etat = { ...creerEtatDemo(new Date()), decalageMinutes: (septHeures.getTime() - Date.now()) / MINUTE }
   sauver()
   prevenir()
 }
@@ -132,6 +137,42 @@ export function ajouterPrise(patientId: string, heure: Date): Prise {
 
 export function supprimerPrise(id: string) {
   modifier((e) => ({ ...e, prises: e.prises.filter((p) => p.id !== id) }))
+}
+
+/** À l'heure prévue, la prise est enregistrée comme supposée faite à cette heure-là. */
+export function enregistrerPriseSupposee(patientId: string, prevue: Date) {
+  const iso = prevue.toISOString()
+  modifier((e) => e.prises.some((p) => p.patientId === patientId && p.prevue === iso) ? e : {
+    ...e, prises: [...e.prises, { id: uid(), patientId, heure: iso, prevue: iso, confirmee: false }],
+  })
+}
+
+/** Le patient a appuyé sur « C'est fait » : la prise prend l'heure réelle. Renvoie l'identifiant de la prise. */
+export function confirmerPrise(patientId: string, prevue: Date, heure: Date): string {
+  const iso = prevue.toISOString()
+  const existante = etat.prises.find((p) => p.patientId === patientId && p.prevue === iso)
+  const id = existante?.id ?? uid()
+  modifier((e) => ({
+    ...e,
+    prises: existante
+      ? e.prises.map((p) => (p.id === id ? { ...p, heure: heure.toISOString(), confirmee: true } : p))
+      : [...e.prises, { id, patientId, heure: heure.toISOString(), prevue: iso, confirmee: true }],
+  }))
+  return id
+}
+
+/**
+ * « Je me suis trompé(e) » : la prise redevient supposée, à l'heure prévue.
+ * Si l'heure prévue n'est pas encore passée (prise cochée en avance), la prise est simplement retirée.
+ */
+export function annulerConfirmation(id: string) {
+  const now = maintenant()
+  modifier((e) => ({
+    ...e,
+    prises: e.prises
+      .filter((p) => !(p.id === id && p.prevue && new Date(p.prevue) > now))
+      .map((p) => (p.id === id && p.prevue ? { ...p, heure: p.prevue, confirmee: false } : p)),
+  }))
 }
 
 export function ajouterMesure(m: Mesure) {

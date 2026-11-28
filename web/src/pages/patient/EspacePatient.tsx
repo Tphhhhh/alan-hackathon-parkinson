@@ -1,17 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import type { Moment, Patient, Signalement } from '../../types'
+import { useNavigate } from 'react-router-dom'
+import type { Patient, Signalement } from '../../types'
 import { DELAI_PIC_DEBUT, journee, LIBELLES_MOMENT } from '../../lib/protocole'
-import type { Journee, TacheVideo } from '../../lib/protocole'
+import type { Journee } from '../../lib/protocole'
+import { prisesPrevuesDuJour } from '../../lib/prises'
+import type { PrisePrevue } from '../../lib/prises'
 import {
-  ajouterPrise, ajouterSignalement, connecterPatient, supprimerPrise, uid, useEtat, useMaintenant,
+  ajouterSignalement, annulerConfirmation, confirmerPrise, connecterPatient, uid, useEtat, useMaintenant,
 } from '../../lib/store'
-import { ajouterMinutes, fmtDate, fmtDateLongue, fmtHeure, MINUTE } from '../../lib/temps'
+import { ajouterMinutes, debutJour, fmtDate, fmtDateLongue, fmtHeure, MINUTE } from '../../lib/temps'
 import { Grenouille } from '../../components/Mascotte'
 import type { Pose } from '../../components/Mascotte'
-import { IconeCamera, IconeCloche, IconeCoche, IconePilule, IconeSablier, IconeSoleil } from '../../components/Icones'
 import { notificationsSupportees, useRappels } from './useRappels'
+import { MaJournee } from './MaJournee'
 
 export function EspacePatient() {
   const e = useEtat()
@@ -61,20 +63,23 @@ function Connexion() {
 
 // ---------------------------------------------------------------------------
 
-const ICONE_MOMENT: Record<Moment, (p: { taille?: number }) => ReactNode> = {
-  reveil: IconeSoleil, pic_matin: IconePilule, fin_dose: IconeSablier, pic_aprem: IconePilule, demande: IconeCamera,
-}
-
 /** Ce que dit la grenouille, selon la situation. Une seule information à la fois. */
-function message(j: Journee, prenom: string, confirmation: { heure: Date } | null): { pose: Pose; texte: ReactNode } {
+function message(j: Journee, prises: PrisePrevue[], prenom: string, confirmation: { heure: Date } | null): { pose: Pose; texte: ReactNode } {
   if (confirmation) {
     const pic = j.taches.find((t) => t.statut === 'a_venir' && t.debut &&
       Math.abs(t.debut.getTime() - ajouterMinutes(confirmation.heure, DELAI_PIC_DEBUT).getTime()) < MINUTE)
-    return { pose: 'ok-face', texte: <>C'est noté : prise de <strong>{fmtHeure(confirmation.heure)}</strong>.{pic && <> Je vous préviens à <strong>{fmtHeure(pic.debut!)}</strong> pour la vidéo.</>}</> }
+    return { pose: 'ok-face', texte: <>C'est noté : médicament pris à <strong>{fmtHeure(confirmation.heure)}</strong>.{pic && <> Je vous préviens à <strong>{fmtHeure(pic.debut!)}</strong> pour la vidéo.</>}</> }
   }
+  const priseDue = prises.find((p) => p.statut === 'maintenant')
+  if (priseDue) return { pose: 'montre', texte: <>C'est l'heure de votre <strong>médicament {priseDue.libelle}</strong>. Une fois pris, appuyez sur « C'est fait ».</> }
   const maintenant = j.taches.find((t) => t.statut === 'maintenant')
   if (maintenant) return { pose: 'montre', texte: <>C'est le moment de vous filmer : <strong>{LIBELLES_MOMENT[maintenant.moment].toLowerCase()}</strong>. Ça prend 30 secondes.</> }
-  if (!j.jourVideo) return { pose: 'ok-face', texte: <>Pas de vidéo aujourd'hui, {prenom}. Appuyez simplement sur le bouton à chaque prise.</> }
+  if (!j.jourVideo) {
+    const prochaine = prises.find((p) => p.statut === 'a_venir')
+    return { pose: 'ok-face', texte: prochaine
+      ? <>Pas de vidéo aujourd'hui, {prenom}. Je vous rappelle votre médicament à <strong>{fmtHeure(prochaine.prevue)}</strong>.</>
+      : <>Pas de vidéo aujourd'hui, {prenom}. Bonne fin de journée !</> }
+  }
   const restantes = j.taches.filter((t) => t.statut === 'a_venir' || t.statut === 'attente_prise')
   if (restantes.length === 0) return { pose: 'coucou', texte: <>Bravo {prenom}, c'est fini pour aujourd'hui !</> }
   const suivante = restantes[0]
@@ -89,118 +94,100 @@ function Accueil({ patient }: { patient: Patient }) {
   const [confirmation, setConfirmation] = useState<{ id: string; heure: Date } | null>(null)
   const [signaler, setSignaler] = useState(false)
   const [voirTraitement, setVoirTraitement] = useState(false)
-  const [permission, setPermission] = useState(notificationsSupportees() ? Notification.permission : 'denied')
+  // Notifications : l'autorisation est demandée au premier clic sur la page (le navigateur exige un clic du patient).
+  useEffect(() => {
+    if (!notificationsSupportees() || Notification.permission !== 'default') return
+    const demander = () => { void Notification.requestPermission() }
+    document.addEventListener('click', demander, { once: true })
+    return () => document.removeEventListener('click', demander)
+  }, [])
+  useEffect(() => {
+    document.body.classList.add('sans-defilement')
+    return () => document.body.classList.remove('sans-defilement')
+  }, [])
   const j = journee(e, patient, now)
   const intensive = j.info.phase === 'intensive'
   const faites = j.taches.filter((t) => t.statut === 'fait').length
   // La confirmation de prise s'efface d'elle-même au bout de 10 minutes.
   const conf = confirmation && now.getTime() - confirmation.heure.getTime() < 10 * MINUTE ? confirmation : null
-  const m = message(j, patient.prenom, conf)
+  const prises = prisesPrevuesDuJour(e, patient, now)
+  const [jourAffiche, setJourAffiche] = useState(() => debutJour(now))
+  const m = message(j, prises, patient.prenom, conf)
 
-  const prendre = () => {
-    const p = ajouterPrise(patient.id, now)
-    setConfirmation({ id: p.id, heure: now })
+  const confirmer = (p: PrisePrevue) => {
+    const id = confirmerPrise(patient.id, p.prevue, now)
+    setConfirmation({ id, heure: now })
   }
 
   return (
     <>
-      <div className="p-hero">
+      {/* Toute la page tient dans l'écran, sans défilement : bandeau en haut, « Ma journée » sur toute la largeur. */}
+      <div className="p-accueil">
+      {/* Bandeau : marque, bonjour et pastilles à gauche ; bulle et grenouille à droite. */}
+      <div className="p-hero p-hero-ligne">
         <div className="p-puces">
-          {j.jourVideo && <span className="p-puce">{faites} / {j.taches.length} vidéos aujourd'hui</span>}
-          {intensive && <span className="p-puce renforce" title={j.info.raison ?? ''}>Semaine renforcée{j.info.jusquAu ? ` · jusqu'au ${fmtDate(j.info.jusquAu)}` : ''}</span>}
+          <span className="marque p-marque">Rainette</span>
+          <p className="p-bonjour">Bonjour {patient.prenom} <span>· {fmtDateLongue(now)} · {fmtHeure(now)}</span></p>
+          <div className="p-puces-ligne">
+            {j.jourVideo && <span className="p-puce">{faites} / {j.taches.length} vidéos aujourd'hui</span>}
+            {intensive && <span className="p-puce renforce" title={j.info.raison ?? ''}>Semaine renforcée{j.info.jusquAu ? ` · jusqu'au ${fmtDate(j.info.jusquAu)}` : ''}</span>}
+          </div>
         </div>
         <div className="p-scene">
           <div className="p-bulle" role="status">
             {m.texte}
-            {conf && <><br /><button className="p-lien" onClick={() => { supprimerPrise(conf.id); setConfirmation(null) }}>Annuler, je me suis trompé(e)</button></>}
+            {conf && <><br /><button className="p-lien" onClick={() => { annulerConfirmation(conf.id); setConfirmation(null) }}>Annuler, je me suis trompé(e)</button></>}
           </div>
-          <Grenouille pose={m.pose} hauteur={220} />
+          <Grenouille pose={m.pose} hauteur={120} />
         </div>
       </div>
 
-      <div className="p-col">
-        <h1 className="p-titre">Bonjour {patient.prenom}</h1>
-        <p className="p-date">{fmtDateLongue(now)} · {fmtHeure(now)}</p>
-
-        <div className="p-pile">
-          <div>
-            <button className="p-bouton-prise" onClick={prendre}>
-              <IconePilule taille={34} /> J'ai pris mon médicament
-            </button>
-            <p className="p-sous-bouton">
-              {j.prochainePrise ? <>Prochaine prise prévue à <strong>{fmtHeure(j.prochainePrise)}</strong></> : "Plus de prise prévue aujourd'hui"}
-            </p>
-          </div>
-
-          {j.jourVideo && <p className="p-section">Mes vidéos aujourd'hui</p>}
-          {j.taches.map((t) => <CarteTache key={t.id} t={t} />)}
-
-          <button className="p-bloque" onClick={() => navigate('/patient/test?moment=demande')}>
-            <strong>Je me sens bloqué(e)</strong>
-            <span>Filmez-vous maintenant : ça aide votre neurologue à comprendre.</span>
-          </button>
-
-          {notificationsSupportees() && permission !== 'granted' && (
-            <div className="p-carte" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-              <IconeCloche taille={30} />
-              <p style={{ flex: 1, minWidth: 220 }}>Pour être prévenu(e) quand c'est l'heure de vous filmer.</p>
-              <button className="p-btn principal" onClick={async () => setPermission(await Notification.requestPermission())}>Activer les rappels</button>
-            </div>
-          )}
-
-          {voirTraitement && (
-            <div className="p-carte p-traitement">
-              {patient.traitement.map((x) => <p key={x.nom}><strong>{x.nom}</strong> · {x.dose}</p>)}
-              <p style={{ color: 'var(--encre-douce)' }}>Prises prévues : {[...patient.horaires].sort().join(' · ')}</p>
-              {patient.prochainRdv && <p style={{ color: 'var(--encre-douce)' }}>Prochain rendez-vous : {fmtDateLongue(patient.prochainRdv)}</p>}
-            </div>
-          )}
-        </div>
-
-        <div className="p-liens">
-          <button className="p-lien" onClick={() => setVoirTraitement(!voirTraitement)}>{voirTraitement ? 'Masquer mon traitement' : 'Mon traitement'}</button>
+      <div className="p-accueil-corps">
+        <MaJournee patient={patient} now={now} jour={jourAffiche} setJour={setJourAffiche} onConfirmer={confirmer} liens={<>
+          <button className="p-lien" onClick={() => navigate('/patient/test?moment=demande')}>Je me sens bloqué(e)</button>
+          <button className="p-lien" onClick={() => setVoirTraitement(true)}>Mon traitement</button>
           <button className="p-lien" onClick={() => setSignaler(true)}>Signaler une chute</button>
           <button className="p-lien" onClick={() => connecterPatient(null)}>Changer de patient</button>
-        </div>
+        </>} />
       </div>
+      </div>
+
+      {voirTraitement && (
+        <div className="modale-fond" onClick={() => setVoirTraitement(false)}>
+          <div className="modale p-traitement" style={{ fontSize: 20, display: 'grid', gap: 12 }} onClick={(ev) => ev.stopPropagation()}>
+            <h2 className="p-h2" style={{ fontSize: 28 }}>Mon traitement</h2>
+            {patient.traitement.map((x) => <p key={x.nom}><strong>{x.nom}</strong> · {x.dose}</p>)}
+            <p style={{ color: 'var(--encre-douce)' }}>Prises prévues : {[...patient.horaires].sort().join(' · ')}</p>
+            {patient.prochainRdv && <p style={{ color: 'var(--encre-douce)' }}>Prochain rendez-vous : {fmtDateLongue(patient.prochainRdv)}</p>}
+            <button className="p-btn grand" onClick={() => setVoirTraitement(false)}>Fermer</button>
+          </div>
+        </div>
+      )}
 
       {signaler && <ModaleSignalement patient={patient} onFermer={() => setSignaler(false)} />}
 
-      {rappel && (
+      {rappel?.type === 'prise' && (
         <div className="p-toast" role="alert">
           <Grenouille pose="montre" hauteur={80} />
-          <div><strong>C'est l'heure de vous filmer</strong><p style={{ fontSize: 18 }}>{LIBELLES_MOMENT[rappel.moment]} · 30 secondes</p></div>
+          <div><strong>C'est l'heure de votre médicament</strong><p style={{ fontSize: 20 }}>Médicament {rappel.prise.libelle}</p></div>
           <div className="p-actions">
-            <button className="p-btn principal" style={{ flex: 1 }} onClick={() => { fermer(); navigate(`/patient/test?moment=${rappel.moment}`) }}>Me filmer</button>
+            <button className="p-btn principal" style={{ flex: 1 }} onClick={() => { fermer(); confirmer(rappel.prise) }}>C'est fait</button>
+            <button className="p-btn" onClick={fermer}>Plus tard</button>
+          </div>
+        </div>
+      )}
+
+      {rappel?.type === 'video' && (
+        <div className="p-toast" role="alert">
+          <Grenouille pose="montre" hauteur={80} />
+          <div><strong>C'est l'heure de vous filmer</strong><p style={{ fontSize: 20 }}>{LIBELLES_MOMENT[rappel.tache.moment]} · 30 secondes</p></div>
+          <div className="p-actions">
+            <button className="p-btn principal" style={{ flex: 1 }} onClick={() => { fermer(); navigate(`/patient/test?moment=${rappel.tache.moment}`) }}>Me filmer</button>
             <button className="p-btn" onClick={fermer}>Plus tard</button>
           </div>
         </div>
       )}
     </>
-  )
-}
-
-function CarteTache({ t }: { t: TacheVideo }) {
-  const Icone = ICONE_MOMENT[t.moment]
-  const etiquette =
-    t.statut === 'fait' ? <span className="p-etiquette fait">Fait</span>
-      : t.statut === 'maintenant' ? <span className="p-etiquette maintenant">À faire maintenant</span>
-        : t.statut === 'a_venir' && t.debut ? <span className="p-etiquette">À partir de {fmtHeure(t.debut)}</span>
-          : t.statut === 'attente_prise' ? <span className="p-etiquette">Après votre prise</span>
-            : <span className="p-etiquette">Pas fait, ce n'est pas grave</span>
-  return (
-    <div className={`p-carte ${t.statut === 'maintenant' ? 'a-faire' : ''}`}>
-      <div className={`p-tache ${t.statut}`}>
-        <div className="p-tache-texte">
-          <h3 className="p-tache-titre"><Icone taille={30} /> {LIBELLES_MOMENT[t.moment]}</h3>
-          <p className="p-tache-desc">{t.quand}</p>
-          <div className="p-etiquettes">{etiquette}</div>
-        </div>
-        {t.statut === 'maintenant'
-          ? <Link className="p-btn principal" style={{ padding: '18px 24px', fontSize: 22, borderRadius: 22 }} to={`/patient/test?moment=${t.moment}`}><IconeCamera taille={30} /> Me filmer</Link>
-          : <span className={`p-rond ${t.statut === 'fait' ? 'fait' : ''}`}>{t.statut === 'fait' ? <IconeCoche taille={38} /> : <IconeCamera taille={34} />}</span>}
-      </div>
-    </div>
   )
 }
 

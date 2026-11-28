@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import type { Moment } from '../../types'
-import { LIBELLES_MOMENT } from '../../lib/protocole'
+import { ecartHeurePrevue, LIBELLES_MOMENT } from '../../lib/protocole'
 import { ajouterMesure, lireEtat, maintenant, minutesDepuisDernierePrise, uid, useEtat } from '../../lib/store'
 import { analyser, MODELE_REEL } from '../../model'
 import type { EnregistrementMain } from '../../model'
-import { EtapesGeste, Grenouille } from '../../components/Mascotte'
+import { EtapesGeste, GesteAnime, Grenouille } from '../../components/Mascotte'
+import { TraceMain } from '../../components/TraceMain'
 
+/** Durée fixe d'une main si le suivi en direct ne marche pas (serveur du modèle arrêté). */
 const DUREE_MAIN_MS = 10_000
+/** Avec le suivi en direct : on s'arrête au 10e tapotement (item 3.4 du MDS-UPDRS), comme la démo live. */
+const OBJECTIF_TAPOTEMENTS = 10
+const DUREE_MAX_MS = 20_000 // un patient très lent n'attend pas indéfiniment
+const DELAI_FIN_MS = 600 // on laisse finir la dernière fermeture des doigts avant d'arrêter
+/** Même taille de grenouille sur les écrans « analyse », « bravo » et « recommencer ». */
+const HAUTEUR_GRENOUILLE_ETAT = 190
 const MOMENTS: Moment[] = ['reveil', 'pic_matin', 'fin_dose', 'pic_aprem', 'demande']
 
 type Etape =
@@ -41,6 +49,18 @@ export function TestVideo() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const fluxRef = useRef<MediaStream | null>(null)
   const annuleRef = useRef(false)
+  // Compteur de tapotements (repérés en direct par TraceMain) pendant l'enregistrement.
+  const [suiviPret, setSuiviPret] = useState(false)
+  const suiviPretRef = useRef(false)
+  const enRecRef = useRef(false)
+  const tapotementsRef = useRef<number[]>([])
+  const [tapotements, setTapotements] = useState(0)
+  const surPret = () => { suiviPretRef.current = true; setSuiviPret(true) }
+  const surTapotement = () => {
+    if (!enRecRef.current) return
+    tapotementsRef.current.push(performance.now())
+    setTapotements(tapotementsRef.current.length)
+  }
 
   const couperCamera = () => {
     fluxRef.current?.getTracks().forEach((t) => t.stop())
@@ -92,11 +112,25 @@ export function TestVideo() {
       })
       rec.onerror = () => rejeter(new Error('enregistrement impossible'))
       rec.start(500)
+      tapotementsRef.current = []
+      setTapotements(0)
+      enRecRef.current = true
+      const arreter = () => { clearInterval(id); enRecRef.current = false; rec.stop() }
       const id = setInterval(() => {
-        const ecoule = performance.now() - debut
-        if (annuleRef.current) { clearInterval(id); rec.stop(); return }
-        setEtape({ type: 'rec', main, progression: Math.min(1, ecoule / DUREE_MAIN_MS) })
-        if (ecoule >= DUREE_MAIN_MS) { clearInterval(id); rec.stop() }
+        const maintenantMs = performance.now()
+        const ecoule = maintenantMs - debut
+        if (annuleRef.current) { arreter(); return }
+        const taps = tapotementsRef.current
+        // Avec le suivi en direct : la barre avance à chaque tapotement et on s'arrête au 10e.
+        // Sans suivi : durée fixe.
+        const progression = suiviPretRef.current
+          ? Math.min(1, taps.length / OBJECTIF_TAPOTEMENTS)
+          : Math.min(1, ecoule / DUREE_MAIN_MS)
+        const fini = suiviPretRef.current
+          ? (taps.length >= OBJECTIF_TAPOTEMENTS && maintenantMs - taps[OBJECTIF_TAPOTEMENTS - 1] > DELAI_FIN_MS) || ecoule >= DUREE_MAX_MS
+          : ecoule >= DUREE_MAIN_MS
+        setEtape({ type: 'rec', main, progression })
+        if (fini) arreter()
       }, 100)
     })
 
@@ -113,6 +147,7 @@ export function TestVideo() {
         id: uid(), patientId: patient.id, heure: now.toISOString(), moment, minutesDepuisPrise: minutes, repas,
         score: Math.round(r.score * 10) / 10, confiance: r.confiance, mouvementsInvolontaires: r.mouvementsInvolontaires,
         details: r.details, source: MODELE_REEL ? 'modele' : 'simule',
+        ecartPrevuMin: ecartHeurePrevue(lireEtat(), patient, moment, now),
       })
       setEtape({ type: 'fini' })
     } catch {
@@ -141,10 +176,11 @@ export function TestVideo() {
 
   const surCamera = etape.type === 'camera' || etape.type === 'compte' || etape.type === 'rec'
   const nomMain = (m: 'droite' | 'gauche') => (m === 'droite' ? 'Main droite' : 'Main gauche')
+  const mainEnCours = etape.type === 'compte' || etape.type === 'rec' ? etape.main : 'droite'
 
   return (
     <div className="p-page">
-      <div className="p-col" style={{ maxWidth: surCamera ? 920 : 720, paddingTop: 22 }}>
+      <div className="p-col" style={{ maxWidth: surCamera ? 1260 : 720, paddingTop: 22 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <Link to="/patient" className="p-btn">← Retour</Link>
           <span className="p-puce">{LIBELLES_MOMENT[moment]}</span>
@@ -178,9 +214,17 @@ export function TestVideo() {
 
         {surCamera && (
           <div style={{ display: 'grid', gap: 18 }}>
+            {/* La démonstration est à côté de la caméra, du côté de la main à utiliser. */}
+            <div className={`p-camera-zone ${mainEnCours}`}>
             <div className="p-camera">
               <video ref={videoRef} muted playsInline />
-              <div className="cadre" />
+              <TraceMain videoRef={videoRef} main={mainEnCours} afficherEtat={etape.type !== 'rec'}
+                nenuphar={etape.type === 'compte' || etape.type === 'rec'} onPret={surPret} onTapotement={surTapotement} />
+              {etape.type === 'rec' && suiviPret && (
+                <div className="compteur" aria-live="polite">
+                  <b>{Math.min(tapotements, OBJECTIF_TAPOTEMENTS)}</b> / {OBJECTIF_TAPOTEMENTS}
+                </div>
+              )}
               {etape.type === 'camera' && <div className="bandeau">Placez votre main droite dans le cadre</div>}
               {etape.type === 'compte' && (
                 <>
@@ -195,7 +239,8 @@ export function TestVideo() {
                   <div className="progression" style={{ width: `${etape.progression * 100}%` }} />
                 </>
               )}
-              <img className="mini" src="/mascotte/main-2.webp" alt="" aria-hidden="true" />
+            </div>
+            <GesteAnime main={mainEnCours} />
             </div>
             {etape.type === 'camera' && (
               <button className="p-btn principal grand" onClick={lancer}>Je suis prêt(e), on commence</button>
@@ -204,16 +249,16 @@ export function TestVideo() {
         )}
 
         {etape.type === 'analyse' && (
-          <div className="p-carte p-centre" style={{ padding: 40 }}>
-            <Grenouille pose="ok-profil" hauteur={150} />
+          <div className="p-carte p-centre p-etat">
+            <Grenouille pose="ok-profil" hauteur={HAUTEUR_GRENOUILLE_ETAT} />
             <h2 className="p-h2">Je regarde votre vidéo…</h2>
             <p style={{ color: 'var(--encre-douce)' }}>Quelques secondes.</p>
           </div>
         )}
 
         {etape.type === 'fini' && (
-          <div className="p-carte p-centre" style={{ padding: 36 }}>
-            <Grenouille pose="coucou" hauteur={220} />
+          <div className="p-carte p-centre p-etat">
+            <Grenouille pose="coucou" hauteur={HAUTEUR_GRENOUILLE_ETAT} />
             <h2 className="p-h2">Bravo, c'est enregistré !</h2>
             <p style={{ color: 'var(--encre-douce)' }}>Votre neurologue verra le résultat avec vos autres vidéos.</p>
             <button className="p-btn principal grand" onClick={() => navigate('/patient')}>Terminer</button>
@@ -221,8 +266,8 @@ export function TestVideo() {
         )}
 
         {etape.type === 'qualite' && (
-          <div className="p-carte p-centre" style={{ padding: 32 }}>
-            <Grenouille pose="montre" hauteur={150} />
+          <div className="p-carte p-centre p-etat">
+            <Grenouille pose="montre" hauteur={HAUTEUR_GRENOUILLE_ETAT} />
             <h2 className="p-h2">Je n'ai pas bien vu votre main</h2>
             <p style={{ color: 'var(--encre-douce)' }}>Essayez avec plus de lumière, la main bien dans le cadre et l'appareil posé.</p>
             <button className="p-btn principal grand" onClick={ouvrirCamera}>Recommencer</button>
