@@ -11,6 +11,7 @@ Sans clé, ou si la passerelle ne répond pas, on renvoie un texte construit à 
 On n'envoie que des chiffres et le contexte de la séance : aucun identifiant ni repère brut.
 """
 import json
+import math
 import os
 
 import anthropic
@@ -47,10 +48,11 @@ def facts(rows, previous):
 
     hands = {HAND[r["hand"]]: hand_facts(r) for r in rows if r.get("ok")}
     ctx = next((r.get("context") for r in rows if r.get("context")), None) or {}
+    notes = {h: f["note_sur_10"] for h, f in hands.items()}
     out = {"heure": (rows[-1].get("timestamp") or "")[11:16] if rows else "", "mains": hands,
-           "ecart_mains": (round(hands["main droite"]["note_sur_10"]
-                                 - hands["main gauche"]["note_sur_10"], 1)
-                           if len(hands) == 2 else None),  # droite − gauche, positif = droite meilleure
+           "ecart_mains": (round(notes["main droite"] - notes["main gauche"], 1)
+                           # droite − gauche, positif = droite meilleure ; note manquante -> pas d'écart
+                           if len(hands) == 2 and all(_num(v) for v in notes.values()) else None),
            "moment": MOMENTS.get(ctx.get("moment")),  # clé inconnue -> None : jamais de clé brute dans le texte
            "derniere_prise": ctx.get("last_dose"), "minutes_depuis_la_prise": ctx.get("minutes_since_dose"),
            "repas_dans_l_heure": ctx.get("meal_last_hour")}
@@ -89,7 +91,14 @@ def _claude(url, key, model, data):
     return text
 
 
+def _num(x):
+    """Vrai si x est un nombre fini (ni None, ni bool, ni NaN/inf) : une vieille séance peut manquer la note."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
 def _fmt(x):
+    if not _num(x):  # None, NaN, inf, texte… -> « ? » plutôt qu'un crash ou « nan »
+        return "?"
     return f"{x:.1f}".replace(".", ",")
 
 
@@ -123,11 +132,13 @@ def template(d):
             s += " Un repas a eu lieu dans l'heure qui précède le test."
     if len(hands) == 2:
         (h1, f1), (h2, f2) = hands.items()
-        gap = f1["note_sur_10"] - f2["note_sur_10"]
-        if abs(gap) >= ASYM_MIN:
-            s += f" La {h2 if gap > 0 else h1} est nettement plus ralentie ({_fmt(abs(gap))} points d'écart) : c'est elle qui montre le mieux les variations de la journée."
-        else:
-            s += " Les deux mains sont proches."
+        n1, n2 = f1["note_sur_10"], f2["note_sur_10"]
+        if _num(n1) and _num(n2):  # note manquante (vieille séance) : on ne compare pas
+            gap = n1 - n2
+            if abs(gap) >= ASYM_MIN:
+                s += f" La {h2 if gap > 0 else h1} est nettement plus ralentie ({_fmt(abs(gap))} points d'écart) : c'est elle qui montre le mieux les variations de la journée."
+            else:
+                s += " Les deux mains sont proches."
     prev = d.get("seance_precedente")
     if prev:
         moves = []
@@ -142,7 +153,8 @@ def template(d):
         s += f" Par rapport à la {prev_label} : {', '.join(moves)}." if moves else f" Stable depuis la {prev_label}."
         if any("baisse" in m for m in moves) and delai:
             s += f" Cette baisse arrive {delai} après la dernière prise : à noter pour le neurologue."
-    weak_h, weakest = min(hands.items(), key=lambda kv: kv[1]["note_sur_10"])
+    weak_h, weakest = min(hands.items(),
+                          key=lambda kv: kv[1]["note_sur_10"] if _num(kv[1]["note_sur_10"]) else float("inf"))
     if weakest.get("texte_zone"):  # texte explicatif de la zone (mêmes textes que /api/zones et la page)
         zt = weakest["texte_zone"]
         s += f" Pour la {weak_h}, la zone « {(weakest['niveau'] or '?').lower()} » se lit : {zt[0].lower()}{zt[1:]}"
