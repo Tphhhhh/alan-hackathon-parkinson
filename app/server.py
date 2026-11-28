@@ -254,9 +254,12 @@ def api_sessions(hand: Optional[str] = None, ok: Optional[bool] = None, limit: O
 
 
 @app.get("/api/sessions/summary")
-def api_sessions_summary():
+def api_sessions_summary(limit: Optional[int] = None):
     """Une ligne par séance (les deux mains agrégées, pire zone comprise) : tableau de bord sans tout parser côté page.
+    ?limit=N ne renvoie que les N séances les plus récentes (422 si limit < 1).
     Déclaré AVANT /api/sessions/{session_id} : sinon FastAPI lirait « summary » comme un id de séance."""
+    if limit is not None and limit < 1:
+        raise HTTPException(422, f"limit doit valoir au moins 1, reçu : {limit}")
     seances = {}
     for r in api_sessions():  # même règle que groupSeances() dans la page : un test ok remplace un échec
         key = r.get("session_id") or r["timestamp"]
@@ -268,7 +271,10 @@ def api_sessions_summary():
         zones = [h["zone"] for h in g["hands"].values() if h.get("ok") and h.get("zone") is not None]
         g["worst_zone"] = max(zones) if zones else None  # zone la plus atteinte de la séance
         out.append(g)
-    return sorted(out, key=lambda g: g["timestamp"])
+    out = sorted(out, key=lambda g: g["timestamp"])
+    if limit is not None:  # les plus récentes sont en fin de liste
+        out = out[-limit:]
+    return out
 
 
 @app.get("/api/sessions/{session_id}")
