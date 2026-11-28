@@ -118,6 +118,11 @@ class ScoreRequest(BaseModel):
 
 @app.post("/api/score")
 def api_score(req: ScoreRequest):
+    stamps = [f.t for f in req.frames]
+    for i in range(1, len(stamps)):
+        if stamps[i] < stamps[i - 1]:
+            raise HTTPException(422, f"horodatages non croissants à l'image {i} : {stamps[i - 1]} ms puis "
+                                      f"{stamps[i]} ms (l'horloge de la caméra a dû revenir en arrière)")
     frames = [[(h.label, h.score, [tuple(p) for p in h.points]) for h in f.hands] for f in req.frames]
     try:
         data = capture.rochester_input_from_live(frames, [f.t for f in req.frames], req.width, req.height,
