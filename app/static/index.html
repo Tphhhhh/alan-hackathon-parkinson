@@ -21,7 +21,7 @@
     <section class="stage">
       <div class="video-wrap">
         <video id="video" class="mirror" playsinline muted></video>
-        <canvas id="overlay" class="mirror"></canvas>
+        <canvas id="overlay" class="mirror" aria-hidden="true"></canvas>
         <div id="hint" class="hint" role="status" aria-live="polite">Autorisez l'accès à la caméra</div>
         <div id="countdown" class="countdown" role="status" aria-live="polite" hidden></div>
         <div id="counter" class="counter" hidden aria-label="Tapotements comptés"><span id="handChip" class="rate" aria-hidden="true"></span><b id="tapCount" role="status" aria-live="polite">0</b><span aria-hidden="true">/ 10</span><span id="liveRate" class="rate" aria-hidden="true"></span><span id="elapsed" class="elapsed" aria-hidden="true">0,0 s</span></div>
@@ -29,7 +29,7 @@
       </div>
       <div class="curve-box">
         <div class="curve-head"><span>Ouverture pouce–index, en degrés</span><span id="fps" class="muted"></span></div>
-        <canvas id="curve"></canvas>
+        <canvas id="curve" role="img" aria-label="Courbe en direct de l'ouverture pouce-index en degrés"></canvas>
       </div>
     </section>
 
@@ -76,7 +76,7 @@
 
       <div class="card" id="result" hidden>
         <div class="label" id="resTitle">Séance</div>
-        <div class="gauge-box"><canvas id="gauge"></canvas></div>
+        <div class="gauge-box"><canvas id="gauge" role="img" aria-label="Jauge des notes sur 10, une aiguille par main"></canvas></div>
         <div class="hand-tiles">
           <div class="hand-tile" id="tile-right">
             <div class="ht-label"><span class="hand-dot right"></span>Main droite</div>
@@ -106,8 +106,8 @@
         </table>
         <div class="bars-box">
           <div class="label">Amplitude de chaque tapotement</div>
-          <div class="bars-row"><span class="bl right">D</span><canvas id="bars-right"></canvas></div>
-          <div class="bars-row"><span class="bl left">G</span><canvas id="bars-left"></canvas></div>
+          <div class="bars-row"><span class="bl right">D</span><canvas id="bars-right" role="img" aria-label="Amplitude de chaque tapotement, main droite"></canvas></div>
+          <div class="bars-row"><span class="bl left">G</span><canvas id="bars-left" role="img" aria-label="Amplitude de chaque tapotement, main gauche"></canvas></div>
         </div>
         <ul id="warnings" class="warnings"></ul>
         <p class="fine">Note sur 10 par main : 10 = geste normal, 0 = geste très ralenti. Recalée sur les notes des
@@ -121,7 +121,7 @@
 
       <div class="card" id="historyCard">
         <div class="history-head"><h3>Séances du jour</h3><button type="button" id="clear" class="link">Effacer</button></div>
-        <canvas id="day"></canvas>
+        <canvas id="day" role="img" aria-label="Courbe des notes sur 10 des séances du jour, droite et gauche"></canvas>
         <table class="history">
           <thead><tr><th>Heure</th><th>Moment</th><th>Droite</th><th>Gauche</th></tr></thead>
           <tbody id="historyBody"><tr><td colspan="4" class="muted">Aucune séance pour l'instant</td></tr></tbody>
