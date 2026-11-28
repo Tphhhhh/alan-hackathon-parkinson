@@ -57,9 +57,9 @@ export function GesteAnime({ main }: { main: Main }) {
 /** Les 3 étapes du geste (main ouverte, pouce contre index, main rouverte). */
 export function EtapesGeste() {
   const etapes = [
-    { img: 'main-1', texte: 'Main grande ouverte' },
-    { img: 'main-2', texte: 'Pouce contre index' },
-    { img: 'main-3', texte: 'On rouvre, et on recommence' },
+    { img: 'main-1', texte: 'Ouvrez' },
+    { img: 'main-2', texte: 'Pincez' },
+    { img: 'main-3', texte: 'Rouvrez' },
   ]
   return (
     <div className="p-geste">

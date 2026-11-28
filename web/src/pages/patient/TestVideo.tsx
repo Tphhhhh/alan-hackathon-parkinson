@@ -219,17 +219,16 @@ export function TestVideo() {
         </div>
 
         {etape.type === 'intro' && (
+          // Une phrase, trois images, un bouton : le geste se comprend en regardant la grenouille.
           <div className="p-carte" style={{ display: 'grid', gap: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <Grenouille pose="ok-profil" hauteur={150} />
+              <Grenouille pose="ok-profil" hauteur={120} />
               <div>
-                <h1 className="p-h2">Test de 30 secondes</h1>
-                <p style={{ color: 'var(--encre-douce)' }}>Faites comme moi, d'abord avec la main droite, puis avec la gauche.</p>
+                <h1 className="p-h2">10 pincées, vite et grand</h1>
+                <p style={{ color: 'var(--encre-douce)' }}>Main droite, puis main gauche.</p>
               </div>
             </div>
             <EtapesGeste />
-            <p style={{ fontSize: 21 }}>Tapotez le <strong>pouce contre l'index 10 fois</strong>, aussi <strong>vite</strong> et aussi <strong>grand</strong> que possible.</p>
-            <p style={{ color: 'var(--encre-douce)', fontSize: 18 }}>Posez l'appareil, asseyez-vous face à la caméra. La vidéo est effacée après l'analyse : seul le résultat est envoyé à votre neurologue.</p>
             <button className="p-btn principal grand" onClick={() => setEtape({ type: 'repas' })}>C'est parti</button>
           </div>
         )}
