@@ -63,6 +63,17 @@ def test_notes_croissantes_sur_signaux_synthetiques():
     assert len(lents["taps"]) >= 9
 
 
+def test_zones_de_lecture():
+    bundle = score.load_model()
+    th = score.zone_thresholds(bundle)
+    assert len(th) == 4 and th == sorted(th)
+    assert score.zone_of(0.0, th) == 0 and score.zone_of(3.3, th) == 4
+    sains = score.score_series(score.synthetic(freq=3.5, amp_start=55, amp_end=55))
+    lents = score.score_series(score.synthetic(freq=1.5, amp_start=40, amp_end=15, jitter=0.15))
+    assert sains["zone_label"] == "Normal"
+    assert lents["zone"] >= 3  # ~2,4 ressemble surtout aux vidéos notées 3 : « Modéré », pas « 2 · léger »
+
+
 def test_reechantillonnage_live_a_30_images_par_seconde():
     frames = live_frames(freq=3.0, amp_start=50, amp_end=50)
     hands = [[(h["label"], h["score"], [tuple(p) for p in h["points"]]) for h in f["hands"]] for f in frames]

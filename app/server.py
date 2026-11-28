@@ -108,7 +108,20 @@ def api_score(req: ScoreRequest):
 def api_sessions():
     if not SESSIONS.exists():
         return []
-    return [json.loads(line) for line in SESSIONS.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in SESSIONS.read_text(encoding="utf-8").splitlines() if line.strip()]
+    thresholds = score.zone_thresholds(score.load_model())
+    for r in rows:  # tests enregistrés avant l'ajout des zones : on les classe avec les seuils actuels
+        if r.get("ok") and r.get("zone") is None and r.get("severity") is not None:
+            r["zone"] = score.zone_of(r["severity"], thresholds)
+            r["zone_label"] = score.ZONE_LABELS[r["zone"]]
+    return rows
+
+
+@app.get("/api/zones")
+def api_zones():
+    """Seuils et libellés des zones de lecture, pour la jauge et la courbe du jour."""
+    return {"thresholds": score.zone_thresholds(score.load_model()), "labels": score.ZONE_LABELS,
+            "texts": score.ZONE_TEXT}
 
 
 @app.delete("/api/sessions")
@@ -143,7 +156,8 @@ def _labels_seen(frames):
 def _save(result):
     SESSIONS.parent.mkdir(exist_ok=True)
     keep = {k: result.get(k) for k in ("timestamp", "hand", "context", "ok", "error", "severity", "severity_class",
-                                       "severity_label", "readable", "taps", "warnings", "detection_rate",
+                                       "severity_label", "zone", "zone_label", "readable", "taps", "warnings",
+                                       "detection_rate",
                                        "source_fps", "duration_s")}
     with _lock, SESSIONS.open("a", encoding="utf-8") as f:
         f.write(json.dumps(keep, ensure_ascii=False, default=float) + "\n")

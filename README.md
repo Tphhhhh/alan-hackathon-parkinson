@@ -19,6 +19,19 @@ Déroulé : choisir la main, la montrer à la caméra (le bandeau passe au vert)
 barre d'espace, tapoter 10 fois. Le test s'arrête seul au 10e tapotement et affiche la note, les mesures et
 l'amplitude de chaque tapotement. Chaque test est ajouté à `data/sessions.jsonl` (non versionné).
 
+## Lire le résultat
+
+Le modèle tasse l'échelle 0-4 : les vidéos notées 0, 1, 2, 3 et 4 par les neurologues y obtiennent en médiane
+0,73 / 1,11 / 1,60 / 2,08 / 2,86. Arrondir l'indice induirait en erreur (2,3 deviendrait « 2 · léger » alors que
+ces vidéos ressemblent surtout à celles notées 3). La page affiche donc un **verdict** : la catégorie des
+neurologues dont la médiane est la plus proche (Normal < 0,92 ≤ Minime < 1,36 ≤ Léger < 1,84 ≤ Modéré < 2,47 ≤ Sévère),
+avec une jauge colorée, l'écart avec le test précédent de la même main et la courbe des tests du jour
+(en haut = mieux). L'indice brut reste affiché en petit.
+
+Pour imiter un état OFF en démo : petits tapotements (10-15°), de plus en plus petits, à 2-3 par seconde avec
+une hésitation. Un geste lent mais ample n'est pas « mauvais » pour le modèle, et un rythme très lent sort de
+ses données.
+
 ## Comment ça marche
 
 ```

@@ -70,19 +70,13 @@
       </div>
 
       <div class="card" id="result" hidden>
-        <div class="result-head">
-          <div>
-            <div class="label">Note de lenteur des gestes</div>
-            <div class="score"><span id="scoreValue">–</span><small>/ 4</small></div>
-          </div>
-          <span id="scorePill" class="pill">–</span>
+        <div class="label">Résultat · main <span id="resHand">–</span></div>
+        <div class="gauge-box">
+          <canvas id="gauge"></canvas>
         </div>
-        <div class="scale" id="scale">
-          <div class="track"></div>
-          <div id="scaleTicks"></div>
-          <div id="scaleDot" class="scale-dot"></div>
-        </div>
-        <div class="scale-caption">Repères : note médiane obtenue par les vidéos de l'étude, selon la note donnée par les neurologues (0 à 3)</div>
+        <div id="verdict" class="verdict">–</div>
+        <div id="verdictText" class="verdict-text"></div>
+        <div id="delta" class="delta" hidden></div>
         <div id="resultError" class="error" hidden></div>
         <div id="metrics" class="metrics"></div>
         <div class="bars-box">
@@ -90,15 +84,17 @@
           <canvas id="bars"></canvas>
         </div>
         <ul id="warnings" class="warnings"></ul>
-        <p class="fine">Échelle MDS-UPDRS 3.4 (0 normal → 4 sévère), modèle de l'université de Rochester (2023).
-          Outil de suivi, pas de diagnostic : on compare surtout le patient à lui-même.</p>
+        <p class="fine">Indice <b id="scoreValue">–</b> sur l'échelle du modèle de l'université de Rochester (2023).
+          Verdict : catégorie MDS-UPDRS 3.4 dont les vidéos notées par les neurologues ont l'indice le plus proche.
+          Outil de suivi, pas de diagnostic.</p>
         <button type="button" id="again" class="primary">Refaire un test</button>
       </div>
 
       <div class="card" id="historyCard">
-        <div class="history-head"><h3>Tests du jour</h3><button type="button" id="clear" class="link">Effacer</button></div>
+        <div class="history-head"><h3>Tests du jour · main <span id="dayHand">droite</span></h3><button type="button" id="clear" class="link">Effacer</button></div>
+        <canvas id="day"></canvas>
         <table class="history">
-          <thead><tr><th>Heure</th><th>Main</th><th>Moment</th><th>Note</th></tr></thead>
+          <thead><tr><th>Heure</th><th>Main</th><th>Moment</th><th>Verdict</th></tr></thead>
           <tbody id="historyBody"><tr><td colspan="4" class="muted">Aucun test pour l'instant</td></tr></tbody>
         </table>
       </div>

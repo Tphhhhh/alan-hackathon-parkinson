@@ -393,40 +393,143 @@ async function finishTest() {
   $("hint").hidden = false;
   $("start").disabled = false;
   state = "result";
-  showResult(result);
+  const prev = [...sessionsCache].reverse()
+    .find((s) => s.ok && s.hand === hand && s.timestamp?.startsWith(todayStr()));
+  showResult(result, prev);
   loadHistory();
 }
 
-function drawScale(r) {
-  const pct = (v) => `${(Math.min(Math.max(v, 0), 4) / 4) * 100}%`;
-  const ref = r.reference || {};
-  $("scaleTicks").innerHTML = Object.entries(ref)
-    .filter(([k, v]) => Number(k) <= 3 && v.n >= 20)   // la note 4 n'a que 5 vidéos : repère trop fragile
-    .map(([k, v]) => `<div class="tick" style="left:${pct(v.median)}"><span>noté ${k}</span></div>`)
-    .join("");
-  $("scaleDot").hidden = !r.ok;
-  if (r.ok) $("scaleDot").style.left = pct(r.severity);
+// ------------------------------------------------------------------ lecture du résultat : bon ou mauvais ?
+// Zones = catégorie des neurologues dont la note médiane est la plus proche (seuils fournis par /api/zones).
+const GMAX = 3.5;               // le modèle dépasse rarement 3,4 : jauge de 0 à 3,5
+const ZONE_COLORS = ["#1f9d55", "#74b816", "#e0a100", "#e8590c", "#c92a2a"];
+const ZONE_BG = ["#e9f7ef", "#f1f8e4", "#fdf5dc", "#fdeee4", "#fbe7e7"];
+const MOMENT_SHORT = { off_matin: "Réveil", pic_on: "+1 h", fin_de_dose: "Avant prise", demande: "Bloqué" };
+const DELTA_MIN = 0.35;         // écart d'indice jugé parlant entre deux tests (provisoire)
+let zones = { thresholds: [0.5, 1.5, 2.5, 3.5], labels: ["Normal", "Minime", "Léger", "Modéré", "Sévère"] };
+let sessionsCache = [];
+let gaugeValue = null;
+let gaugeAnim = 0;
+
+const pad2 = (n) => String(n).padStart(2, "0");
+function todayStr() {
+  const d = new Date();   // date locale, comme les horodatages du serveur
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-function showResult(r) {
+// Position 0..1 sur la jauge et la courbe : chaque zone a la même place, sinon « Minime » et « Léger »
+// (zones étroites) seraient illisibles.
+function zpos(v) {
+  const b = [0, ...zones.thresholds, GMAX];
+  const x = Math.min(Math.max(v, 0), GMAX);
+  let z = 0;
+  while (z < 4 && x >= b[z + 1]) z++;
+  return (z + (x - b[z]) / (b[z + 1] - b[z])) / 5;
+}
+
+function zoneOf(v) {
+  let z = 0;
+  while (z < zones.thresholds.length && v >= zones.thresholds[z]) z++;
+  return z;
+}
+
+async function loadZones() {
+  try {
+    zones = await (await fetch("/api/zones")).json();
+  } catch {
+    /* seuils par défaut */
+  }
+  drawDay();
+}
+
+function drawGauge(target) {
+  cancelAnimationFrame(gaugeAnim);
+  gaugeValue = target;
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min((now - t0) / 900, 1);
+    renderGauge(target == null ? null : target * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) gaugeAnim = requestAnimationFrame(step);
+  };
+  gaugeAnim = requestAnimationFrame(step);
+}
+
+function renderGauge(v) {
+  const c = $("gauge");
+  const ctx = c.getContext("2d");
+  const r = sizeCanvas(c);
+  const W = c.width;
+  const H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const thick = 24 * r;
+  const cy = H - 20 * r;
+  const R = Math.min(W / 2 - thick, cy - thick / 2 - 2 * r);
+  const cx = W / 2;
+  const ang = (x) => Math.PI + zpos(x) * Math.PI;
+  const bounds = [0, ...zones.thresholds, GMAX];
+  const current = v == null ? null : zoneOf(v);
+  ctx.lineWidth = thick;
+  ctx.lineCap = "butt";   // sinon l'arrondi de l'aiguille de l'image précédente déborde sur les segments
+  for (let z = 0; z < 5; z++) {
+    const a0 = ang(bounds[z]);
+    const a1 = ang(Math.min(bounds[z + 1], GMAX));
+    if (a1 <= a0) continue;
+    ctx.strokeStyle = ZONE_COLORS[z];
+    ctx.globalAlpha = current == null || current === z ? 1 : 0.3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, a0 + 0.015, a1 - 0.015);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#5d6679";
+  ctx.font = `600 ${12 * r}px system-ui`;
+  ctx.textAlign = "center";
+  ctx.fillText("mieux", cx - R, cy + 16 * r);
+  ctx.fillText("moins bien", cx + R, cy + 16 * r);
+  if (v == null) return;
+  const a = ang(v);
+  ctx.strokeStyle = "#15203a";
+  ctx.lineWidth = 6 * r;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(a) * (R - 4 * r), cy + Math.sin(a) * (R - 4 * r));
+  ctx.stroke();
+  ctx.fillStyle = "#15203a";
+  ctx.beginPath();
+  ctx.arc(cx, cy, 11 * r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function showResult(r, prev) {
   $("setup").hidden = true;
-  $("result").hidden = false;
-  drawScale(r);
+  const card = $("result");
+  card.hidden = false;
+  card.className = "card";
+  const verdict = $("verdict");
+  verdict.className = "verdict";
+  $("resHand").textContent = HAND_FR[r.hand] ?? HAND_FR[hand];
   const err = $("resultError");
-  const pill = $("scorePill");
   if (!r.ok) {
+    drawGauge(null);
+    verdict.textContent = "Test à refaire";
+    $("verdictText").textContent = "";
     $("scoreValue").textContent = "–";
-    pill.className = "pill";
-    pill.textContent = "non exploitable";
     err.hidden = false;
     err.textContent = `Test non exploitable : ${r.error}. Recommencez avec la main bien visible et 10 tapotements amples.`;
     $("metrics").innerHTML = "";
+    $("delta").hidden = true;
     drawBars([]);
   } else {
     err.hidden = true;
-    $("scoreValue").textContent = fmt(r.severity, 1);
-    pill.className = `pill s${r.severity_class}`;
-    pill.textContent = `${r.severity_class} · ${r.severity_label}`;
+    const z = r.zone ?? zoneOf(r.severity);
+    card.classList.add(`z${z}`);
+    verdict.classList.add(`z${z}`);
+    verdict.textContent = r.zone_label ?? zones.labels[z];
+    $("verdictText").textContent = r.zone_text ?? "";
+    $("scoreValue").textContent = `${fmt(r.severity, 1)} / 4`;
+    drawGauge(r.severity);
+    showDelta({ ...r, zone: z }, prev);
     $("metrics").innerHTML = READABLE.map(([k, label, unit, d]) =>
       `<div class="metric"><div class="v">${fmt(r.readable[k], d)}${unit ? `<small> ${unit}</small>` : ""}</div><div class="k">${label}</div></div>`,
     ).join("");
@@ -435,23 +538,106 @@ function showResult(r) {
   const extra = [];
   if (r.source_fps && r.source_fps < 24) extra.push(`Caméra lente (${fmt(r.source_fps, 0)} img/s) : la mesure de vitesse est moins fiable.`);
   $("warnings").innerHTML = [...(r.warnings || []), ...extra].map((w) => `<li>${w}</li>`).join("");
-  $("result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function showDelta(r, prev) {
+  const el = $("delta");
+  if (!prev || prev.severity == null) {
+    el.hidden = true;
+    return;
+  }
+  const d = r.severity - prev.severity;
+  const dz = r.zone - (prev.zone ?? zoneOf(prev.severity));
+  const at = prev.timestamp.slice(11, 16);
+  const from = `${prev.zone_label ?? zones.labels[zoneOf(prev.severity)]} → ${zones.labels[r.zone]}`;
+  let cls = "same";
+  let txt = `= Stable par rapport à ${at} (${zones.labels[r.zone]})`;
+  if (d >= DELTA_MIN || (dz > 0 && d >= 0.15)) {
+    cls = "worse";
+    txt = `▼ Moins bien qu'à ${at} · ${from}`;
+  } else if (d <= -DELTA_MIN || (dz < 0 && d <= -0.15)) {
+    cls = "better";
+    txt = `▲ Mieux qu'à ${at} · ${from}`;
+  }
+  el.className = `delta ${cls}`;
+  el.textContent = txt;
+  el.hidden = false;
+}
+
+function drawDay() {
+  const c = $("day");
+  const ctx = c.getContext("2d");
+  const r = sizeCanvas(c);
+  const W = c.width;
+  const H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const padL = 62 * r;
+  const padR = 10 * r;
+  const padT = 6 * r;
+  const padB = 34 * r;
+  const y = (v) => padT + zpos(v) * (H - padT - padB);
+  const bounds = [0, ...zones.thresholds, GMAX];
+  ctx.font = `600 ${11 * r}px system-ui`;
+  ctx.textBaseline = "middle";
+  for (let z = 0; z < 5; z++) {   // bandes : en haut « Normal », en bas « Sévère » → une chute = moins bien
+    const y0 = y(bounds[z]);
+    const y1 = y(Math.min(bounds[z + 1], GMAX));
+    ctx.fillStyle = ZONE_BG[z];
+    ctx.fillRect(padL, y0, W - padL - padR, y1 - y0);
+    ctx.fillStyle = ZONE_COLORS[z];
+    ctx.textAlign = "right";
+    ctx.fillText(zones.labels[z], padL - 6 * r, (y0 + y1) / 2);
+  }
+  const pts = sessionsCache
+    .filter((s) => s.ok && s.hand === hand && s.timestamp?.startsWith(todayStr()))
+    .slice(-8);
+  if (!pts.length) {
+    ctx.fillStyle = "#5d6679";
+    ctx.textAlign = "center";
+    ctx.font = `${12 * r}px system-ui`;
+    ctx.fillText("Les tests de la journée s'afficheront ici", (padL + W - padR) / 2, (padT + H - padB) / 2);
+    return;
+  }
+  const n = pts.length;
+  const x = (i) => (n === 1 ? (padL + W - padR) / 2 : padL + 26 * r + (i * (W - padL - padR - 52 * r)) / (n - 1));
+  ctx.strokeStyle = "#15203a";
+  ctx.lineWidth = 2.5 * r;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(x(i), y(p.severity)) : ctx.moveTo(x(i), y(p.severity))));
+  ctx.stroke();
+  pts.forEach((p, i) => {
+    ctx.fillStyle = ZONE_COLORS[p.zone ?? zoneOf(p.severity)];
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2.5 * r;
+    ctx.beginPath();
+    ctx.arc(x(i), y(p.severity), 8 * r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#15203a";
+    ctx.textAlign = "center";
+    ctx.font = `600 ${11 * r}px system-ui`;
+    ctx.fillText(p.timestamp.slice(11, 16), x(i), H - padB + 11 * r);
+    ctx.fillStyle = "#5d6679";
+    ctx.font = `${10 * r}px system-ui`;
+    ctx.fillText(MOMENT_SHORT[p.context?.moment] ?? "", x(i), H - padB + 25 * r);
+  });
 }
 
 async function loadHistory() {
-  let rows = [];
   try {
-    rows = await (await fetch("/api/sessions")).json();
+    sessionsCache = await (await fetch("/api/sessions")).json();
   } catch {
     return;
   }
-  const today = new Date().toISOString().slice(0, 10);
-  rows = rows.filter((r) => r.timestamp?.startsWith(today)).reverse();
+  const rows = sessionsCache.filter((r) => r.timestamp?.startsWith(todayStr())).slice().reverse();
   $("historyBody").innerHTML = rows.length
     ? rows.map((r) => `<tr><td>${r.timestamp.slice(11, 16)}</td><td>${HAND_FR[r.hand] ?? "–"}</td>`
       + `<td>${MOMENTS[r.context?.moment] ?? "–"}</td>`
-      + `<td>${r.ok ? `<span class="pill s${r.severity_class}">${fmt(r.severity, 1)}</span>` : '<span class="muted">refusé</span>'}</td></tr>`).join("")
+      + `<td>${r.ok ? `<span class="pill s${r.zone}">${r.zone_label}</span>` : '<span class="muted">refusé</span>'}</td></tr>`).join("")
     : '<tr><td colspan="4" class="muted">Aucun test pour l\'instant</td></tr>';
+  drawDay();
 }
 
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -465,7 +651,11 @@ function bindSeg(id, attr, onPick) {
     onPick(b.dataset[attr]);
   });
 }
-bindSeg("handSeg", "hand", (v) => (hand = v));
+bindSeg("handSeg", "hand", (v) => {
+  hand = v;
+  $("dayHand").textContent = HAND_FR[v];
+  drawDay();
+});
 bindSeg("mealSeg", "meal", (v) => (meal = v === "true"));
 $("start").addEventListener("click", startTest);
 $("again").addEventListener("click", startTest);
@@ -480,9 +670,15 @@ document.addEventListener("keydown", (e) => {
   if (state === "recording") finishTest();
   else startTest();
 });
-window.addEventListener("resize", () => drawBars(lastTaps));
+window.addEventListener("resize", () => {
+  drawBars(lastTaps);
+  drawDay();
+  if (!$("result").hidden) renderGauge(gaugeValue);
+});
 
 const now = new Date();
 $("lastDose").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+if (location.hash === "#debug") window.__debug = { showResult, drawDay };  // répétitions : afficher un résultat sans tapoter
+loadZones();
 loadHistory();
 init();

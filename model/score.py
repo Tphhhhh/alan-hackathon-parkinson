@@ -28,7 +28,32 @@ sys.path.insert(0, str(HERE))
 import capture  # noqa: E402
 
 MODEL_PATH = HERE / "artifacts" / "severity_model.joblib"
-SEVERITY_LABELS = {0: "normal", 1: "très léger", 2: "léger", 3: "modéré", 4: "sévère"}
+SEVERITY_LABELS = {0: "normal", 1: "minime", 2: "léger", 3: "modéré", 4: "sévère"}  # libellés MDS-UPDRS (FR)
+
+# Zones de lecture. Le modèle tasse l'échelle : en validation croisée, les vidéos notées 0, 1, 2, 3 et 4 par les
+# neurologues obtiennent en médiane 0,73 / 1,11 / 1,60 / 2,08 / 2,86. Arrondir la sortie brute ferait lire
+# « 2 · léger » une vidéo qui ressemble surtout à celles notées 3. On classe donc chaque note dans la catégorie
+# des neurologues dont la médiane est la plus proche : seuils = milieux entre médianes voisines.
+ZONE_LABELS = ["Normal", "Minime", "Léger", "Modéré", "Sévère"]
+ZONE_TEXT = [
+    "Geste rapide et ample, comme chez les personnes sans symptôme.",
+    "Très légère lenteur du geste.",
+    "Geste nettement ralenti ou réduit.",
+    "Geste lent et de faible amplitude.",
+    "Geste très lent, très réduit ou interrompu.",
+]
+
+
+def zone_thresholds(bundle):
+    ref = bundle.get("cv_by_rating") or {}
+    medians = [ref[k]["median"] for k in range(5) if k in ref]
+    if len(medians) != 5:                       # ancien modèle sans repères : on revient à l'arrondi
+        return [0.5, 1.5, 2.5, 3.5]
+    return [round((a + b) / 2, 3) for a, b in zip(medians, medians[1:])]
+
+
+def zone_of(severity, thresholds):
+    return int(np.searchsorted(thresholds, severity, side="right"))
 MIN_DETECTION_RATE = 0.5   # part minimale d'images où la main est vue
 MIN_TAPS = 5               # le protocole en demande 10 ; en dessous de 5 les statistiques n'ont plus de sens
 OUT_OF_RANGE_WARN = 3      # nombre de mesures hors plage d'entraînement à partir duquel on prévient
@@ -137,11 +162,17 @@ def score_series(data):
     if taps < 8:
         result["warnings"].append(f"seulement {taps} tapotements détectés (10 attendus)")
 
+    thresholds = zone_thresholds(bundle)
+    zone = zone_of(severity, thresholds)
     result.update(
         ok=True,
         severity=round(severity, 2),
-        severity_class=int(round(severity)),
+        severity_class=int(round(severity)),       # arrondi brut, gardé pour référence
         severity_label=SEVERITY_LABELS[int(round(severity))],
+        zone=zone,                                 # catégorie des neurologues la plus proche : c'est elle qu'on affiche
+        zone_label=ZONE_LABELS[zone],
+        zone_text=ZONE_TEXT[zone],
+        zone_thresholds=thresholds,
         readable={key: round(float(features[key]), dec) for key, (_, _, dec) in READABLE.items()},
         reference=bundle.get("cv_by_rating"),   # note prédite médiane selon la note des neurologues
         out_of_range=flagged,
@@ -167,7 +198,8 @@ def print_report(r):
     if not r.get("ok"):
         print(f"Vidéo inexploitable : {r.get('error')}")
     else:
-        print(f"Note de sévérité : {r['severity']:.2f} / 4  →  {r['severity_class']} ({r['severity_label']})")
+        print(f"Note de sévérité : {r['severity']:.2f} / 4  →  {r['zone_label']} "
+              f"(proche des vidéos notées {r['zone']} par les neurologues)")
         for key, (label, unit, _) in READABLE.items():
             print(f"  {label:38s} {r['readable'][key]} {unit}".rstrip())
     print(f"  main détectée sur {r['detection_rate']:.0%} de {r['num_frames']} images ({r['duration_s']} s)")
