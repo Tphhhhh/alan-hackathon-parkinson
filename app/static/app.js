@@ -878,6 +878,13 @@ function drawDay() {
       ctx.arc(px, py, 7 * r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      if (i === n - 1) {   // la séance la plus récente est cerclée : on la repère vite
+        ctx.strokeStyle = "#15203a";
+        ctx.lineWidth = 1.5 * r;
+        ctx.beginPath();
+        ctx.arc(px, py, 10.5 * r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (showValues) {
         const other = s[h === "right" ? "left" : "right"];
         let above = !other?.ok || t.score10 >= other.score10;
