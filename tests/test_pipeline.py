@@ -292,3 +292,21 @@ def test_api_horodatages_non_croissants_retourne_422(tmp_path, monkeypatch):
     body = {"session_id": "s5", "hand": "right", "width": W, "height": H, "frames": frames, "context": {}}
     r = client.post("/api/score", json=body)
     assert r.status_code == 422 and "non croissants" in r.text
+
+
+def test_api_delete_sessions_vide_tout_l_historique(tmp_path, monkeypatch):
+    """DELETE /api/sessions (bouton « Effacer ») : supprime le fichier, l'historique repart de zéro, 404 derrière."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+    body = {"session_id": "s8", "hand": "right", "width": W, "height": H,
+            "frames": live_frames(freq=3.0, amp_start=50, amp_end=48), "context": {}}
+    assert client.post("/api/score", json=body).json()["ok"]
+    assert len(client.get("/api/sessions").json()) == 1
+    assert client.delete("/api/sessions").json() == {"ok": True}
+    assert client.get("/api/sessions").json() == []
+    assert client.get("/api/sessions/s8").status_code == 404
+    assert client.delete("/api/sessions").json() == {"ok": True}  # idempotent même sans fichier
