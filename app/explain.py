@@ -47,7 +47,8 @@ def facts(rows, previous):
                 "mesures": r.get("readable"), "avertissements": r.get("warnings") or []}
 
     hands = {HAND[r["hand"]]: hand_facts(r) for r in rows if r.get("ok")}
-    ctx = next((r.get("context") for r in rows if r.get("context")), None) or {}
+    # contexte non dict (ligne ancienne corrompue) : ignoré, pas d'AttributeError sur ctx.get
+    ctx = next((r.get("context") for r in rows if isinstance(r.get("context"), dict)), None) or {}
     notes = {h: f["note_sur_10"] for h, f in hands.items()}
     out = {"heure": _hhmm(rows[-1].get("timestamp")) if rows else "", "mains": hands,
            "ecart_mains": (round(notes["main droite"] - notes["main gauche"], 1)
