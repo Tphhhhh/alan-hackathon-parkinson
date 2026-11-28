@@ -74,6 +74,15 @@ class Hand(BaseModel):
     score: float = Field(ge=0.0, le=1.0)  # confiance MediaPipe, toujours entre 0 et 1
     points: list[list[float]] = Field(min_length=21, max_length=21)  # 21 repères [x, y] normalisés
 
+    @field_validator("points")
+    @classmethod
+    def _points_2d(cls, v):
+        # un repère à 3 coordonnées (x, y, z brut) passerait sinon et polluerait le calcul d'angle
+        for i, p in enumerate(v):
+            if len(p) != 2:
+                raise ValueError(f"repère {i} : attendu [x, y] (2 coordonnées), reçu {len(p)} valeur(s)")
+        return v
+
 
 class Frame(BaseModel):
     t: float = Field(ge=0, allow_inf_nan=False)  # horodatage en ms : fini et positif (pas de NaN/inf)
