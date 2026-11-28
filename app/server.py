@@ -12,6 +12,7 @@ import re
 import sys
 import threading
 import urllib.request
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -287,7 +288,10 @@ def _save_raw(req, stamp):
     change. Ce sont des données de santé : rester en local."""
     raw_dir = SESSIONS.parent / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    (raw_dir / f"{stamp.replace(':', '-')}_{req.hand}.json").write_text(req.model_dump_json(), encoding="utf-8")
+    # suffixe unique : deux tests de la même main dans la même seconde ne doivent pas s'écraser
+    name = f"{stamp.replace(':', '-')}_{req.hand}_{uuid.uuid4().hex[:8]}.json"
+    with _lock:
+        (raw_dir / name).write_text(req.model_dump_json(), encoding="utf-8")
 
 
 def _save(result):
