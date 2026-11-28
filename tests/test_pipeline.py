@@ -715,3 +715,32 @@ def test_api_score_champ_previous_derniere_note_ok_de_la_meme_main(tmp_path, mon
     # la séance en cours est exclue : re-tester dans s2 ne renvoie pas son propre résultat
     r5 = post("s2", "right", "Right")
     assert r5["previous"]["score10"] == r1["score10"]  # retombe sur s1, pas sur s2
+
+
+def test_api_score_mirrored_et_labels_seen(tmp_path, monkeypatch):
+    """mirrored=true inverse la latéralité visée (selfie caméra frontale) : des repères « Left » notés
+    hand=right sont retenus ; labels_seen compte les étiquettes vues au-dessus du seuil de confiance."""
+    from fastapi.testclient import TestClient
+
+    import capture
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+
+    def post(hand, label, mirrored=False):
+        body = {"session_id": "s12", "hand": hand, "mirrored": mirrored, "width": W, "height": H,
+                "frames": live_frames(freq=3.0, amp_start=50, amp_end=48, label=label), "context": {}}
+        r = client.post("/api/score", json=body)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    # sans mirrored, des repères « Left » pour hand=right -> aucune image retenue
+    assert post("right", "Left")["ok"] is False
+    # avec mirrored=true, la cible devient « Left » : le test passe
+    res = post("right", "Left", mirrored=True)
+    assert res["ok"] and res["score10"] is not None
+    # labels_seen reflète les étiquettes réellement vues (seuil de confiance Rochester)
+    n_visible = sum(1 for f in live_frames(freq=3.0, amp_start=50, amp_end=48, label="Left") if f["hands"])
+    assert res["labels_seen"] == {"Left": n_visible, "Right": 0}
+    assert capture.HANDEDNESS_MIN_SCORE == 0.9
