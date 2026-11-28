@@ -8,6 +8,8 @@ mesures de Rochester, note LightGBM. Chaque test est ajouté à data/sessions.js
 """
 import argparse
 import json
+import os
+import re
 import sys
 import threading
 import urllib.request
@@ -62,9 +64,13 @@ async def lifespan(app):
 
 app = FastAPI(title="Démo finger tapping", lifespan=lifespan)
 
-# L'app web (web/, Vite sur http://localhost:5173) appelle cette API et charge MediaPipe JS depuis ce serveur :
-# on autorise les autres ports de localhost, et seulement eux.
-app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+# L'app web (web/, Vite sur http://localhost:5173 en local) appelle cette API et charge MediaPipe JS depuis ce
+# serveur : on autorise les autres ports de localhost, plus les origines listées dans ALLOWED_ORIGINS
+# (séparées par des virgules, ex. l'URL publique de l'app web sur Qovery), et seulement elles.
+_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware,
+                   allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?"
+                   + "".join("|" + re.escape(o) for o in _ORIGINS),
                    allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
 
 
