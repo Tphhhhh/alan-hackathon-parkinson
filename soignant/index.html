@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rainet soignant</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm and quick to read, a nurse checking her round between two homes
+   IDEA: the Alan member app, re-skinned as Rainet, turned into the nurse's round
+   PICTURE: each patient's day as a score line with the pills on it
+   COLOUR and TYPE: cream ground, mint gradient, deep green ink, coral for what needs attention; Nunito
+   LAYOUT: one phone column, max 440px, floating tab bar, a full-screen sheet per patient */
+:root{color-scheme:light;--bg:#FBF5F0;--ink:#17402B;--soft:#5F6E64;--line:#ECE6DC;--green:#3E7D22;--lime:#A8E063;--mint:#E3F2CF;--coral:#E5694A}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#EDE7DE}
+body{font:16px/1.45 Nunito,system-ui,sans-serif;color:var(--ink);overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-align:left}
+button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.app{max-width:440px;margin:0 auto;min-height:100vh;background:var(--bg);padding-bottom:120px;overflow:hidden}
+.top{background:linear-gradient(180deg,#D6EDBB,#EAF5DB 60%,var(--bg));padding:18px 18px 8px}
+.bar{display:flex;align-items:center;gap:10px}
+.av{width:46px;height:46px;border-radius:15px;color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
+.hello{flex:1;height:46px;border-radius:23px;background:rgba(255,255,255,.7);display:flex;align-items:center;padding:0 18px;font-weight:700;color:var(--soft)}
+.sum{display:flex;align-items:center;gap:12px;margin-top:16px;background:#fff;border-radius:26px;padding:14px 16px;border:1.5px solid var(--line)}
+.sum img{width:74px;flex:none;margin:-14px 0 -18px}
+.sum h1{font-size:24px;line-height:1.1;margin:0;font-weight:900}
+.sum p{margin:2px 0 0;color:var(--soft);font-weight:600;font-size:15px}
+h2{font-size:20px;margin:20px 20px 8px;font-weight:900}
+.list{display:flex;flex-direction:column;gap:10px;padding:0 16px}
+.card{display:flex;align-items:center;gap:14px;width:100%;background:#fff;border:1.5px solid var(--line);border-radius:24px;padding:14px 16px;min-height:76px}
+.card.alert{border-color:#F5C3B3}
+.card .tx{flex:1}
+.card .tt{font-weight:800;font-size:17px;line-height:1.2}
+.card .st{color:var(--soft);font-size:14px;font-weight:600}
+.card .st.warn{color:#A63A1F}
+.chip{border-radius:14px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap}
+.ok{background:#D5EDB5;color:#2F6118}.bad{background:#FFE3DB;color:#A63A1F}.mid{background:#FFF0C7;color:#7A5600}
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;width:min(420px,calc(100% - 20px));display:flex;align-items:center;gap:8px;z-index:20}
+.tabs{flex:1;display:flex;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid var(--line);border-radius:34px;padding:6px;box-shadow:0 8px 24px rgba(23,64,43,.12)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:26px;font-size:12px;font-weight:800;color:var(--soft);min-height:52px;position:relative}
+.tab.on{background:var(--mint);color:var(--green)}
+.tab .badge{position:absolute;top:4px;right:18%;width:10px;height:10px;border-radius:50%;background:var(--coral)}
+.frog{width:66px;height:66px;border-radius:50%;background:#fff;border:1.5px solid var(--line);box-shadow:0 8px 24px rgba(23,64,43,.12);overflow:hidden;flex:none;display:grid;place-items:center}
+.frog img{width:76px;margin-top:14px}
+.view{display:none}.view.on{display:block}
+.sheet{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;overflow-y:auto}
+.sheet.on{display:block}
+.in{max-width:440px;margin:0 auto;padding:16px 16px 40px}
+.shead{display:flex;align-items:center;gap:12px}
+.close{width:44px;height:44px;border-radius:22px;background:#fff;border:1.5px solid var(--line);display:grid;place-items:center;flex:none;justify-content:center}
+.shead h1{font-size:24px;margin:0;font-weight:900;line-height:1.1}
+.shead p{margin:0;color:var(--soft);font-weight:600;font-size:14px}
+.box{background:#fff;border:1.5px solid var(--line);border-radius:24px;padding:16px;margin-top:12px}
+.box h3{margin:0 0 6px;font-size:17px;font-weight:900}
+.fig{position:relative;height:190px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--soft);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.alertbox{background:#FFF0EA;border:1.5px solid #F5C3B3;border-radius:22px;padding:14px 16px;margin-top:12px}
+.alertbox b{display:block;color:#A63A1F;font-size:17px}
+.alertbox p{margin:4px 0 0;color:#7A2C17;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stats div{background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:12px 6px;text-align:center}
+.stats b{display:block;font-size:22px;font-weight:900}
+.stats span{font-size:13px;color:var(--soft);font-weight:700}
+.summary p{margin:0;font-weight:600;color:#2E4538}
+.summary small{display:block;color:var(--soft);margin-top:8px;font-size:13px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;border-radius:30px;font-weight:800;font-size:18px;margin-top:12px}
+.pri{background:var(--green);color:#fff}.sec{background:#fff;border:1.5px solid var(--line)}
+.toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-160%);transition:transform .35s;background:var(--ink);color:#fff;font-weight:800;padding:14px 20px;border-radius:20px;z-index:60;max-width:90%;text-align:center}
+.toast.on{transform:translate(-50%,0)}
+.demo{font-size:13px;color:var(--soft);text-align:center;margin:16px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="view on" id="v-round">
+    <div class="top">
+      <div class="bar"><div class="av" style="background:#3E7D22">CM</div><div class="hello">Bonjour Claire</div></div>
+      <div class="sum"><img src="assis.webp" alt="Rainet"><div><h1 id="sumTitle">2 patients à revoir</h1><p>Votre tournée de demain, 4 patients</p></div></div>
+    </div>
+    <h2>Ma tournée</h2>
+    <div class="list" id="roundList"></div>
+    <p class="demo">Données de démo</p>
+  </section>
+  <section class="view" id="v-alerts">
+    <div class="top"><div class="sum" style="margin-top:0"><img src="salut.webp" alt=""><div><h1>Alertes</h1><p>Prises en retard et scores en baisse</p></div></div></div>
+    <h2>À traiter</h2>
+    <div class="list" id="alertList"></div>
+  </section>
+  <section class="view" id="v-sent">
+    <div class="top"><div class="sum" style="margin-top:0"><img src="salut.webp" alt=""><div><h1>Envoyés</h1><p>Résumés partagés avec les neurologues</p></div></div></div>
+    <h2>Cette semaine</h2>
+    <div class="list" id="sentList"></div>
+  </section>
+  <nav class="nav">
+    <div class="tabs">
+      <button class="tab on" data-tab="round"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1V9.5z"/></svg>Tournée</button>
+      <button class="tab" data-tab="alerts"><span class="badge"></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>Alertes</button>
+      <button class="tab" data-tab="sent"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>Envoyés</button>
+    </div>
+    <div class="frog"><img src="salut.webp" alt="Rainet"></div>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet"><div class="in">
+  <div class="shead"><button class="close" id="close" aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" stroke="#17402B" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="av" id="pAv"></div><div><h1 id="pName"></h1><p id="pSub"></p></div></div>
+  <div class="alertbox" id="pAlert"><b id="pAlertT"></b><p id="pAlertP"></p></div>
+  <div class="box"><h3>Sa journée d’hier</h3>
+    <div class="fig"><svg id="chart" aria-label="Score de la journée et prises de médicament"></svg></div>
+    <div class="legend"><span><i style="background:#3E7D22"></i>Fluide (ON)</span><span><i style="background:#E5694A"></i>Ralenti (OFF)</span><span><i style="background:#17402B"></i>Prise</span><span><i style="background:#fff;border:2px dashed #17402B"></i>Prévue</span></div>
+  </div>
+  <div class="stats"><div><b id="sScore"></b><span>Score moyen</span></div><div><b id="sOnTime"></b><span>Prises à l’heure</span></div><div><b id="sLate"></b><span>En retard</span></div></div>
+  <div class="box summary"><h3>Résumé pour le neurologue</h3><p id="pSummary"></p><small>Résumé automatique, à relire avant envoi</small></div>
+  <button class="btn pri" id="send">Envoyer au Dr Martin</button>
+  <button class="btn sec" id="call">Appeler</button>
+  <p class="demo">Données de démo</p>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const P = [
+  { id: 'jd', name: 'Jean Dupont', age: 68, col: '#F08A5D', level: 'bad', score: 4.3, line: 'Prise de 12:30 avec 40 min de retard',
+    alertT: 'OFF avant les prises de 12:30 et 17:00', alertP: 'Le score passe sous 5 environ une heure avant ces prises, et la prise de 12:30 est souvent en retard.',
+    doses: [['08:00', '08:05'], ['12:30', '13:10'], ['17:00', '17:05']],
+    tests: [['08:20', 8.1], ['10:30', 6.6], ['11:50', 4.3], ['13:50', 7.9], ['15:40', 6.0], ['16:30', 4.6], ['18:00', 8.0], ['20:10', 6.8]],
+    week: [6.4, '15/21', 5], summary: 'Semaine du 22 au 28 novembre. Score moyen 6,4/10. Gestes ralentis 1 h environ avant les prises de 12:30 et 17:00, chaque jour. 15 prises sur 21 à l’heure, 5 en retard (surtout 12:30), 1 oubliée. À discuter : les horaires de prise.' },
+  { id: 'hm', name: 'Henri Masson', age: 72, col: '#7C6BD6', level: 'mid', score: 5.2, line: 'Score en baisse depuis 3 jours',
+    alertT: 'Score en baisse depuis 3 jours', alertP: 'Les prises sont à l’heure, mais le score moyen est passé de 7,1 à 5,2.',
+    doses: [['08:00', '08:00'], ['13:00', '13:05'], ['19:00', '19:10']],
+    tests: [['09:00', 6.2], ['11:30', 5.0], ['14:30', 6.0], ['17:30', 4.8], ['20:00', 5.5]],
+    week: [5.9, '20/21', 1], summary: 'Semaine du 22 au 28 novembre. Score moyen 5,9/10, en baisse depuis 3 jours (7,1 à 5,2) alors que 20 prises sur 21 sont à l’heure. À discuter : évolution du traitement.' },
+  { id: 'mr', name: 'Michel Roussel', age: 71, col: '#3E7D22', level: 'ok', score: 7.4, line: 'Stable, prises à l’heure',
+    doses: [['08:00', '08:10'], ['14:00', '14:00'], ['20:00', '19:55']], tests: [['09:00', 7.6], ['12:00', 7.0], ['15:00', 7.8], ['18:30', 7.1]], week: [7.4, '21/21', 0], summary: 'Semaine stable. Score moyen 7,4/10, toutes les prises à l’heure.' },
+  { id: 'yl', name: 'Yvonne Lefèvre', age: 74, col: '#17402B', level: 'ok', score: 7.9, line: 'Stable, prises à l’heure',
+    doses: [['08:30', '08:30'], ['16:30', '16:40']], tests: [['10:00', 8.0], ['14:00', 7.6], ['18:00', 8.1]], week: [7.9, '14/14', 0], summary: 'Semaine stable. Score moyen 7,9/10, toutes les prises à l’heure.' },
+];
+const sent = [];
+const ini = n => n.split(' ').map(w => w[0]).join('');
+const fr = v => v.toFixed(1).replace('.', ',');
+const mins = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2400); };
+const card = p => `<button class="card ${p.level !== 'ok' ? 'alert' : ''}" data-p="${p.id}"><div class="av" style="background:${p.col}">${ini(p.name)}</div><div class="tx"><div class="tt">${p.name}, ${p.age} ans</div><div class="st ${p.level !== 'ok' ? 'warn' : ''}">${p.line}</div></div><span class="chip ${p.level}">${fr(p.score)}</span></button>`;
+function render() {
+  $('roundList').innerHTML = P.map(card).join('');
+  $('alertList').innerHTML = P.filter(p => p.level !== 'ok').map(card).join('');
+  $('sentList').innerHTML = sent.length ? sent.map(s => `<div class="card"><div class="av" style="background:#17402B">M</div><div class="tx"><div class="tt">${s.name}</div><div class="st">Envoyé au Dr Martin à ${s.t}</div></div><span class="chip ok">Envoyé</span></div>`).join('') : '<div class="card"><div class="tx"><div class="st">Aucun résumé envoyé pour l’instant</div></div></div>';
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => open(b.dataset.p));
+}
+let cur = null;
+function open(id) {
+  cur = P.find(p => p.id === id);
+  $('pAv').textContent = ini(cur.name); $('pAv').style.background = cur.col;
+  $('pName').textContent = cur.name; $('pSub').textContent = `${cur.age} ans · Dr Martin`;
+  $('pAlert').hidden = !cur.alertT;
+  if (cur.alertT) { $('pAlertT').textContent = cur.alertT; $('pAlertP').textContent = cur.alertP; }
+  $('sScore').textContent = fr(cur.week[0]); $('sOnTime').textContent = cur.week[1]; $('sLate').textContent = cur.week[2];
+  $('pSummary').textContent = cur.summary;
+  $('sheet').classList.add('on'); $('sheet').scrollTop = 0; draw();
+}
+function draw() {
+  if (!cur) return;
+  const s = $('chart'), W = s.clientWidth || 360, H = s.clientHeight || 190, x0 = 6, x1 = W - 6, t0 = 7 * 60, t1 = 21 * 60;
+  const X = t => x0 + (x1 - x0) * (t - t0) / (t1 - t0), Y = v => 10 + (H - 60) * (1 - v / 10);
+  let g = `<rect x="${x0}" y="${Y(6.25)}" width="${x1 - x0}" height="${Y(0) - Y(6.25)}" fill="#FFF3EE"/>`;
+  g += `<line x1="${x0}" x2="${x1}" y1="${Y(6.25)}" y2="${Y(6.25)}" stroke="#F2CDBF" stroke-width="2" stroke-dasharray="5 5"/>`;
+  [7, 10, 13, 16, 19].forEach(h => g += `<text x="${X(h * 60)}" y="${H - 2}" font-size="12" font-weight="700" fill="#5F6E64" text-anchor="${h === 7 ? 'start' : 'middle'}">${h}h</text>`);
+  const pts = cur.tests.map(([t, v]) => [X(mins(t)), Y(v), v]);
+  g += `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="#B7D99A" stroke-width="3" stroke-linejoin="round"/>`;
+  pts.forEach(p => g += `<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="${p[2] >= 6.25 ? '#3E7D22' : '#E5694A'}" stroke="#fff" stroke-width="3"/>`);
+  const yd = H - 32;
+  cur.doses.forEach(([plan, took]) => {
+    const late = mins(took) - mins(plan);
+    g += `<circle cx="${X(mins(plan))}" cy="${yd}" r="7" fill="#fff" stroke="#17402B" stroke-width="2" stroke-dasharray="3 3"/>`;
+    g += `<circle cx="${X(mins(took))}" cy="${yd}" r="6" fill="${late > 20 ? '#E5694A' : '#17402B'}"/>`;
+    if (late > 20) g += `<text x="${X(mins(took)) + 10}" y="${yd + 4}" font-size="12" font-weight="800" fill="#A63A1F">+${late} min</text>`;
+  });
+  s.innerHTML = g;
+}
+$('close').onclick = () => $('sheet').classList.remove('on');
+$('send').onclick = () => { const t = new Date(); sent.unshift({ name: cur.name, t: String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') }); render(); toast(`Résumé de ${cur.name} envoyé au Dr Martin`); };
+$('call').onclick = () => toast(`Appel de ${cur.name} (démo)`);
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.tab));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t === b));
+});
+new ResizeObserver(draw).observe($('chart'));
+render();
+}
+</script>
+</body>
+</html>

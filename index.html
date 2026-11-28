@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rainet patient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, calm, big targets for a patient whose hands may be slow
+   IDEA: the Alan member app, re-skinned as Rainet: gradient top, mascot on a hill, card list, floating tab bar
+   PICTURE: the frog mascot sitting on the hill with an arc behind it
+   COLOUR and TYPE: cream ground, mint gradient, deep green ink, green accent, coral for alerts; Nunito
+   LAYOUT: one phone column, max 440px, floating bottom nav, full-screen sheets for the test */
+:root{color-scheme:light;--bg:#FBF5F0;--card:#fff;--ink:#17402B;--soft:#5F6E64;--line:#ECE6DC;--green:#3E7D22;--lime:#A8E063;--mint:#E3F2CF;--coral:#E5694A}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#EDE7DE}
+body{font:16px/1.45 Nunito,system-ui,sans-serif;color:var(--ink);overflow-x:clip}
+button,label.btn{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--lime);outline-offset:2px}
+.app{max-width:440px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;overflow:hidden;padding-bottom:120px}
+.top{background:linear-gradient(180deg,#D6EDBB 0%,#E9F4D9 55%,var(--bg) 100%);padding:18px 18px 0;position:relative;overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px}
+.av{width:46px;height:46px;border-radius:15px;background:#F08A5D;color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
+.hello{flex:1;height:46px;border-radius:23px;background:rgba(255,255,255,.7);display:flex;align-items:center;padding:0 18px;font-weight:700;color:var(--soft)}
+.ibtn{width:46px;height:46px;border-radius:23px;background:rgba(255,255,255,.75);display:grid;place-items:center;flex:none}
+.hero{position:relative;height:250px;margin-top:6px}
+.arc{position:absolute;left:50%;top:22px;width:250px;height:250px;margin-left:-125px;border-radius:50%;border:26px solid rgba(255,255,255,.55)}
+.hill{position:absolute;left:-30%;right:-30%;bottom:-190px;height:240px;border-radius:50%;background:var(--bg)}
+.hero img{position:absolute;left:50%;bottom:6px;width:190px;margin-left:-95px;filter:drop-shadow(0 10px 10px rgba(23,64,43,.18))}
+.headline{text-align:center;padding:4px 20px 10px}
+.headline h1{font-size:28px;line-height:1.1;margin:0;font-weight:900}
+.headline p{margin:6px 0 0;color:var(--soft);font-weight:600}
+.list{display:flex;flex-direction:column;gap:12px;padding:8px 16px}
+.card{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:24px;padding:16px 16px;min-height:72px;box-shadow:0 2px 0 rgba(23,64,43,.03)}
+.card .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:none}
+.card .tx{flex:1}
+.card .tt{font-weight:800;font-size:17px;line-height:1.2}
+.card .st{color:var(--soft);font-size:14px;font-weight:600}
+.card .rv{font-weight:800;color:var(--soft);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.card.big{background:var(--green);border-color:var(--green);color:#fff;min-height:88px}
+.card.big .st{color:#DDEFC8}.card.big .rv{color:#fff}
+.card.pill{background:#fff}
+.card.done{background:var(--mint);border-color:#CDE6AE}
+.info{display:flex;gap:12px;align-items:center;background:#F1F6EA;border-radius:22px;padding:14px 16px}
+.info .dot{width:34px;height:34px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:900;flex:none}
+.info p{margin:0;font-weight:700;font-size:15px}
+.info small{display:block;color:var(--green);font-weight:800;font-size:14px}
+h2.sec{font-size:20px;margin:22px 20px 6px;font-weight:900}
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;width:min(420px,calc(100% - 20px));display:flex;align-items:center;gap:8px;z-index:20}
+.tabs{flex:1;display:flex;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid var(--line);border-radius:34px;padding:6px;box-shadow:0 8px 24px rgba(23,64,43,.12)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:26px;font-size:12px;font-weight:800;color:var(--soft);min-height:52px}
+.tab.on{background:var(--mint);color:var(--green)}
+.frogbtn{width:66px;height:66px;border-radius:50%;background:#fff;border:1.5px solid var(--line);box-shadow:0 8px 24px rgba(23,64,43,.12);overflow:hidden;flex:none;display:grid;place-items:center}
+.frogbtn img{width:76px;margin-top:14px}
+.view{display:none}.view.on{display:block}
+.pagehead{padding:22px 20px 8px;background:linear-gradient(180deg,#E3F2CF,var(--bg))}
+.pagehead h1{margin:0;font-size:28px;font-weight:900}
+.pagehead p{margin:4px 0 0;color:var(--soft);font-weight:600}
+/* day chart */
+.chart{background:#fff;border:1.5px solid var(--line);border-radius:24px;margin:0 16px;padding:16px}
+.chart svg{display:block;width:100%;height:170px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--soft);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-1px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1.5px solid var(--line)}
+.row:last-child{border:0}
+.row b{width:56px;font-size:17px}
+.row span{flex:1;font-weight:700}
+.chip{border-radius:14px;padding:4px 10px;font-weight:800;font-size:14px;white-space:nowrap}
+/* sheet */
+.sheet{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;overflow-y:auto}
+.sheet.on{display:block}
+.sheet .in{max-width:440px;margin:0 auto;padding:16px 18px 40px;min-height:100%}
+.close{width:44px;height:44px;border-radius:22px;background:#fff;border:1.5px solid var(--line);display:grid;place-items:center}
+.sheet h1{font-size:28px;line-height:1.1;font-weight:900;margin:18px 0 8px}
+.steps{display:flex;flex-direction:column;gap:10px;margin:18px 0}
+.step{display:flex;gap:14px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:14px}
+.step b{width:36px;height:36px;border-radius:50%;background:var(--mint);color:var(--green);display:grid;place-items:center;flex:none}
+.step p{margin:0;font-weight:700}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;border-radius:30px;font-weight:800;font-size:18px;margin-top:10px}
+.btn.pri{background:var(--green);color:#fff}
+.btn.sec{background:#fff;border:1.5px solid var(--line)}
+.btn.ter{color:var(--green);min-height:48px;font-size:16px}
+.vidwrap{position:relative;border-radius:28px;overflow:hidden;background:#0F2F21;aspect-ratio:3/4;margin-top:14px}
+.vidwrap video,.vidwrap canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.prog{height:12px;border-radius:6px;background:#E6E0D5;overflow:hidden;margin-top:16px}
+.prog i{display:block;height:100%;width:0;background:var(--green);border-radius:6px;transition:width .2s}
+.ptext{font-weight:700;color:var(--soft);margin-top:8px}
+.ring{position:relative;width:220px;height:220px;margin:16px auto 6px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .v b{font-size:64px;line-height:1;font-weight:900}
+.ring .v span{color:var(--soft);font-weight:700}
+.verdict{text-align:center;font-size:24px;font-weight:900;margin:6px 0 2px}
+.vsub{text-align:center;color:var(--soft);font-weight:600;margin:0 0 14px}
+.meas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.meas div{background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:12px 6px;text-align:center}
+.meas b{display:block;font-size:20px;font-weight:900;white-space:nowrap}
+.meas span{font-size:13px;color:var(--soft);font-weight:700}
+.note{font-size:13px;color:var(--soft);text-align:center;margin-top:14px}
+.toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);transition:transform .35s;background:var(--ink);color:#fff;font-weight:800;padding:14px 20px;border-radius:20px;z-index:60;max-width:90%;text-align:center}
+.toast.on{transform:translate(-50%,0)}
+.err{background:#FFF0EA;border:1.5px solid #F5B7A5;color:#7A2C17;border-radius:18px;padding:14px;font-weight:700;margin-top:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- TODAY -->
+<section class="view on" id="v-today">
+  <div class="top">
+    <div class="bar">
+      <div class="av">JD</div>
+      <div class="hello">Bonjour Jean</div>
+      <div class="ibtn" aria-label="Notifications"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17402B" stroke-width="2.2" stroke-linecap="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></div>
+    </div>
+    <div class="hero"><div class="arc"></div><div class="hill"></div><img src="assis.webp" alt="Rainet, la grenouille"></div>
+  </div>
+  <div class="headline"><h1 id="nextTitle">Prochaine prise à 12:30</h1><p id="nextSub">Faites votre test quand vous voulez</p></div>
+  <div class="list">
+    <button class="card big" data-open="test">
+      <div class="ic" style="background:rgba(255,255,255,.18)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3v9l-6-3"/></svg></div>
+      <div class="tx"><div class="tt">Faire mon test</div><div class="st">Filmez votre main 15 secondes</div></div>
+      <div class="rv">›</div>
+    </button>
+    <button class="card pill" id="pillCard">
+      <div class="ic" style="background:#FFE9E1"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#E5694A" stroke-width="2.2"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M9.2 7.6l5.6 8.8" transform="rotate(0)"/></svg></div>
+      <div class="tx"><div class="tt">J’ai pris mon médicament</div><div class="st" id="pillSub">Un appui suffit</div></div>
+      <div class="rv" id="pillRv">›</div>
+    </button>
+    <button class="card" data-tab="day">
+      <div class="ic" style="background:var(--mint)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3E7D22" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 7-8"/></svg></div>
+      <div class="tx"><div class="tt">Ma journée</div><div class="st" id="daySub">Tests et prises du jour</div></div>
+      <div class="rv" id="lastScore">›</div>
+    </button>
+    <div class="info"><div class="dot">C</div><p>Claire, votre infirmière, voit vos résultats<small>Elle passe demain à 9:00</small></p></div>
+  </div>
+</section>
+
+<!-- DAY -->
+<section class="view" id="v-day">
+  <div class="pagehead"><h1>Ma journée</h1><p>Plus c’est haut, plus vos gestes sont fluides</p></div>
+  <div class="chart"><svg id="chart" aria-label="Scores du jour et prises de médicament"></svg>
+    <div class="legend"><span><i style="background:#3E7D22"></i>Fluide</span><span><i style="background:#E5694A"></i>Ralenti</span><span><i style="background:#17402B;border-radius:50%"></i>Médicament pris</span></div>
+  </div>
+  <h2 class="sec">Aujourd’hui</h2>
+  <div class="list"><div class="card" style="display:block;padding:4px 16px" id="dayList"></div></div>
+</section>
+
+<!-- MEDS -->
+<section class="view" id="v-meds">
+  <div class="pagehead"><h1>Mon traitement</h1><p>Vos horaires de prise</p></div>
+  <div class="list" id="medList"></div>
+  <p class="note" style="padding:0 24px">Horaires fixés par votre neurologue. Rainet ne modifie pas votre traitement.</p>
+</section>
+
+<!-- TEAM -->
+<section class="view" id="v-team">
+  <div class="pagehead"><h1>Mon équipe</h1><p>Ils voient vos tests et vos prises</p></div>
+  <div class="list">
+    <div class="card"><div class="av" style="background:#3E7D22">C</div><div class="tx"><div class="tt">Claire Morel</div><div class="st">Infirmière à domicile</div></div></div>
+    <div class="card"><div class="av" style="background:#17402B">M</div><div class="tx"><div class="tt">Dr Martin</div><div class="st">Neurologue · résumé chaque semaine</div></div></div>
+  </div>
+</section>
+
+<nav class="nav">
+  <div class="tabs">
+    <button class="tab on" data-tab="today"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1V9.5z"/></svg>Aujourd’hui</button>
+    <button class="tab" data-tab="day"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 7-8"/></svg>Ma journée</button>
+    <button class="tab" data-tab="meds"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)"/></svg>Traitement</button>
+    <button class="tab" data-tab="team"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M17 14.5c2.4 0 4 1.5 4.6 4"/></svg>Équipe</button>
+  </div>
+  <button class="frogbtn" data-open="test" aria-label="Faire mon test"><img src="salut.webp" alt=""></button>
+</nav>
+</div>
+
+<!-- TEST SHEET -->
+<div class="sheet" id="sheet"><div class="in">
+  <button class="close" id="closeSheet" aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" stroke="#17402B" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+
+  <div id="s-intro">
+    <h1>Votre test de 15 secondes</h1>
+    <div class="steps">
+      <div class="step"><b>1</b><p>Posez le téléphone, votre main bien visible</p></div>
+      <div class="step"><b>2</b><p>Touchez pouce et index 10 fois, le plus vite et le plus grand possible</p></div>
+      <div class="step"><b>3</b><p>Rainet note vos gestes sur 10</p></div>
+    </div>
+    <button class="btn pri" id="liveBtn">Démarrer le test</button>
+    <label class="btn sec"><input type="file" accept="video/*" id="fileInput" hidden>Choisir une vidéo</label>
+    <input type="file" accept="video/*" capture="user" id="camInput" hidden>
+    <button class="btn ter" id="exampleBtn">Voir avec une vidéo d’exemple</button>
+    <p class="note">L’image reste sur votre téléphone : l’analyse se fait ici, rien n’est filmé ni envoyé.</p>
+  </div>
+
+  <div id="s-run" hidden>
+    <h1>Analyse de vos gestes…</h1>
+    <div class="vidwrap"><video id="vid" muted playsinline></video><canvas id="cv"></canvas></div>
+    <div class="prog"><i id="progBar"></i></div>
+    <div class="ptext" id="progText">Préparation…</div>
+  </div>
+
+  <div id="s-live" hidden>
+    <h1 id="liveTitle">Montrez votre main</h1>
+    <div class="vidwrap"><video id="lvid" muted playsinline autoplay style="transform:scaleX(-1)"></video><canvas id="lcv" style="transform:scaleX(-1)"></canvas>
+      <div id="liveCount" style="position:absolute;right:14px;top:14px;background:rgba(15,47,33,.8);color:#fff;font-weight:900;font-size:22px;padding:8px 16px;border-radius:20px">0 / 10</div></div>
+    <div class="prog"><i id="liveBar"></i></div>
+    <div class="ptext" id="liveText">Chargement du modèle d’IA…</div>
+    <button class="btn sec" id="liveStop">Arrêter</button>
+  </div>
+
+  <div id="s-res" hidden>
+    <div class="ring"><svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="94" fill="none" stroke="#E3F2CF" stroke-width="20"/><circle id="ringArc" cx="110" cy="110" r="94" fill="none" stroke="#3E7D22" stroke-width="20" stroke-linecap="round" stroke-dasharray="0 591"/></svg>
+      <div class="v"><b id="resScore">–</b><span>sur 10</span></div></div>
+    <div class="verdict" id="resVerdict"></div>
+    <p class="vsub" id="resSub"></p>
+    <div class="meas">
+      <div><b id="mRate">–</b><span>Rythme</span></div>
+      <div><b id="mSpeed">–</b><span>Vitesse</span></div>
+      <div><b id="mAmp">–</b><span>Ouverture</span></div>
+    </div>
+    <div class="info" style="margin-top:14px"><div class="dot">✓</div><p id="resSent">Envoyé à Claire, votre infirmière</p></div>
+    <button class="btn pri" id="resPill" hidden>J’ai pris mon médicament</button>
+    <button class="btn sec" id="doneBtn">Terminer</button>
+    <p class="note">Ce n’est pas un diagnostic. Le score aide votre équipe à suivre vos journées.</p>
+  </div>
+
+  <div id="s-err" hidden>
+    <h1>On n’a pas bien vu votre main</h1>
+    <div class="err" id="errText"></div>
+    <button class="btn pri" id="retryBtn">Réessayer</button>
+  </div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="rainet-ml.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const DOSES = ['08:00', '12:30', '17:00'];
+const store = { get(k, d) { try { const v = localStorage.getItem('rainet_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('rainet_' + k, JSON.stringify(v)); } catch (e) {} } };
+const today = new Date().toDateString();
+let log = store.get('log', null);
+if (!log || log.day !== today) log = { day: today, tests: [{ t: '08:20', s: 8.1 }, { t: '11:50', s: 4.3 }], pills: ['08:05'] };
+const save = () => store.set('log', log);
+const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+const mins = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const fr = (v, d = 1) => v.toFixed(d).replace('.', ',');
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); };
+const zoneColor = z => ['#3E7D22', '#6DB33F', '#D99A00', '#E5694A', '#C8432A'][z];
+
+function doseStatus() {
+  const now = new Date(), n = now.getHours() * 60 + now.getMinutes();
+  // the dose this tap belongs to: the scheduled dose closest to now that is not yet taken
+  const taken = log.pills.map(mins);
+  const open = DOSES.filter(d => !taken.some(t => Math.abs(t - mins(d)) < 150));
+  const next = open.find(d => mins(d) > n - 150);
+  return { n, next };
+}
+
+function render() {
+  const { n, next } = doseStatus();
+  if (next) {
+    const late = n - mins(next);
+    $('nextTitle').textContent = late > 10 ? `Prise de ${next} : en retard` : `Prochaine prise à ${next}`;
+    $('nextSub').textContent = late > 10 ? 'Prenez-la puis appuyez sur le bouton' : late >= -10 ? 'C’est le moment de la prendre' : 'Faites votre test quand vous voulez';
+  } else { $('nextTitle').textContent = 'Toutes vos prises sont faites'; $('nextSub').textContent = 'Prochaine prise demain à 08:00'; }
+  const lp = log.pills[log.pills.length - 1];
+  $('pillSub').textContent = lp ? `Dernière prise à ${lp}` : 'Un appui suffit';
+  const lt = log.tests[log.tests.length - 1];
+  $('lastScore').innerHTML = lt ? `<span class="chip" style="background:${lt.s >= 6.25 ? '#D5EDB5' : '#FFE3DB'};color:${lt.s >= 6.25 ? '#2F6118' : '#A63A1F'}">${fr(lt.s)}/10</span>` : '›';
+  $('daySub').textContent = `${log.tests.length} tests · ${log.pills.length} prises`;
+  // day list
+  const items = [...log.tests.map(x => ({ t: x.t, k: 'test', s: x.s })), ...log.pills.map(t => ({ t, k: 'pill' }))].sort((a, b) => mins(a.t) - mins(b.t));
+  $('dayList').innerHTML = items.map(x => x.k === 'pill'
+    ? `<div class="row"><b>${x.t}</b><span>Médicament pris</span><span class="chip" style="background:#17402B;color:#fff;flex:none">Pris</span></div>`
+    : `<div class="row"><b>${x.t}</b><span>Test de la main</span><span class="chip" style="flex:none;background:${x.s >= 6.25 ? '#D5EDB5' : '#FFE3DB'};color:${x.s >= 6.25 ? '#2F6118' : '#A63A1F'}">${fr(x.s)}/10</span></div>`).join('');
+  // meds
+  const taken = log.pills.map(mins);
+  $('medList').innerHTML = DOSES.map(d => {
+    const t = log.pills.find(p => Math.abs(mins(p) - mins(d)) < 150);
+    const diff = t ? mins(t) - mins(d) : 0;
+    const st = t ? (Math.abs(diff) <= 20 ? `Pris à ${t}, à l’heure` : `Pris à ${t}, ${diff > 0 ? 'en retard' : 'en avance'} de ${Math.abs(diff)} min`) : (n > mins(d) + 20 ? 'Pas encore pris' : 'À venir');
+    return `<div class="card ${t ? 'done' : ''}"><div class="ic" style="background:${t ? '#fff' : '#FFE9E1'};font-weight:900;color:${t ? '#3E7D22' : '#E5694A'}">${t ? '✓' : '•'}</div><div class="tx"><div class="tt">${d} · Lévodopa</div><div class="st">${st}</div></div></div>`;
+  }).join('');
+  drawChart();
+}
+
+function drawChart() {
+  const s = $('chart'), W = s.clientWidth || 360, H = 170, x0 = 8, x1 = W - 8, t0 = 7 * 60, t1 = 21 * 60;
+  const X = t => x0 + (x1 - x0) * (Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0), Y = v => 14 + (H - 46) * (1 - v / 10);
+  let g = `<line x1="${x0}" x2="${x1}" y1="${Y(6.25)}" y2="${Y(6.25)}" stroke="#ECE6DC" stroke-width="2" stroke-dasharray="5 5"/>`;
+  [7, 10, 13, 16, 19].forEach(h => g += `<text x="${X(h * 60)}" y="${H - 4}" font-size="12" font-weight="700" fill="#5F6E64" text-anchor="${h === 7 ? 'start' : 'middle'}">${h}h</text>`);
+  log.pills.forEach(p => g += `<circle cx="${X(mins(p))}" cy="${H - 26}" r="7" fill="#17402B"/>`);
+  const pts = log.tests.map(x => [X(mins(x.t)), Y(x.s), x.s]).sort((a, b) => a[0] - b[0]);
+  if (pts.length > 1) g += `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="#B7D99A" stroke-width="3"/>`;
+  pts.forEach(p => g += `<circle cx="${p[0]}" cy="${p[1]}" r="8" fill="${p[2] >= 6.25 ? '#3E7D22' : '#E5694A'}" stroke="#fff" stroke-width="3"/>`);
+  s.innerHTML = g;
+}
+
+function takePill() {
+  const now = new Date(), t = hm(now), { next } = doseStatus();
+  log.pills.push(t); save(); render();
+  if (next) { const d = mins(t) - mins(next); toast(Math.abs(d) <= 20 ? `Prise de ${next} enregistrée, à l’heure` : `Prise de ${next} enregistrée, ${d > 0 ? 'en retard' : 'en avance'} de ${Math.abs(d)} min`); }
+  else toast(`Prise enregistrée à ${t}`);
+}
+$('pillCard').onclick = takePill;
+$('resPill').onclick = () => { takePill(); $('resPill').hidden = true; };
+
+// tabs
+const tabs = document.querySelectorAll('.tab');
+function go(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
+  tabs.forEach(t => t.classList.toggle('on', t.dataset.tab === name));
+  window.scrollTo(0, 0); if (name === 'day') drawChart();
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
+
+// test sheet
+const sheet = $('sheet');
+const show = id => ['s-intro', 's-run', 's-live', 's-res', 's-err'].forEach(s => $(s).hidden = s !== id);
+function openTest() { sheet.classList.add('on'); show('s-intro'); loadHands(); }
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = openTest);
+$('closeSheet').onclick = $('doneBtn').onclick = () => { sheet.classList.remove('on'); $('vid').pause(); liveCancel = true; stopLive(); };
+$('retryBtn').onclick = () => show('s-intro');
+
+let model = null, hands = null, handsReady = null;
+const modelReady = fetch('model.json').then(r => r.json()).then(m => model = m);
+const BIN = ['hands.binarypb', 'hand_landmark_full.tflite', 'hands_solution_packed_assets.data'];
+const binCache = {};
+const binOf = u => BIN.find(b => String(u).split('?')[0].endsWith(b));
+const getBin = b => binCache[b] || (binCache[b] = fetch('mp/' + b + '.b64.txt').then(r => r.text()).then(s => { const a = atob(s), u = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) u[i] = a.charCodeAt(i); return u.buffer; }));
+// the host only serves known file types: the three binary model files ship as base64 text and are handed to MediaPipe here
+const origFetch = window.fetch.bind(window);
+window.fetch = (u, ...r) => { const b = binOf(u && u.url ? u.url : u); return b ? getBin(b).then(buf => new Response(buf, { status: 200 })) : origFetch(u, ...r); };
+const OX = window.XMLHttpRequest;
+window.XMLHttpRequest = class extends OX {
+  open(m, u, ...r) { this._bin = binOf(u); return super.open(m, u, ...r); }
+  send(body) {
+    if (!this._bin) return super.send(body);
+    getBin(this._bin).then(buf => {
+      for (const [k, v] of [['status', 200], ['readyState', 4], ['response', buf]]) Object.defineProperty(this, k, { value: v, configurable: true });
+      this.dispatchEvent(new ProgressEvent('progress', { loaded: buf.byteLength, total: buf.byteLength, lengthComputable: true }));
+      this.dispatchEvent(new ProgressEvent('load', { loaded: buf.byteLength, total: buf.byteLength }));
+      this.dispatchEvent(new Event('loadend'));
+    }, () => this.dispatchEvent(new Event('error')));
+  }
+};
+function loadHands() {
+  if (handsReady) return handsReady;
+  handsReady = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = 'mp/hands.js';
+    sc.onload = async () => {
+      try {
+        hands = new Hands({ locateFile: f => 'mp/' + f });
+        hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5, selfieMode: false });
+        await hands.initialize(); res(hands);
+      } catch (e) { rej(e); }
+    };
+    sc.onerror = rej; document.head.appendChild(sc);
+  });
+  handsReady.catch(() => { handsReady = null; });
+  return handsReady;
+}
+
+const prog = (f, txt) => { $('progBar').style.width = Math.round(f * 100) + '%'; if (txt) $('progText').textContent = txt; };
+
+async function analyzeFile(file) {
+  show('s-run'); prog(0.02, 'Chargement du modèle d’IA…');
+  const vid = $('vid'), cv = $('cv'), cx = cv.getContext('2d');
+  vid.src = URL.createObjectURL(file);
+  try {
+    await Promise.all([loadHands(), modelReady, new Promise((r, j) => { vid.onloadeddata = r; vid.onerror = j; vid.load(); })]);
+  } catch (e) { return fail('Impossible de lire la vidéo ou de charger le modèle. Vérifiez la connexion et réessayez.'); }
+  cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+  const frames = []; let last = null, lastT = -1;
+  hands.onResults(r => {
+    const L = r.multiHandLandmarks || [];
+    let best = null, bs = 0;
+    for (const p of L) { const s = Math.hypot(p[0].x - p[4].x, p[0].y - p[4].y); if (s > bs) { bs = s; best = p; } }
+    last = best;
+    cx.clearRect(0, 0, cv.width, cv.height);
+    if (best) {
+      const P = i => [best[i].x * cv.width, best[i].y * cv.height], r0 = Math.max(4, cv.width / 90);
+      cx.strokeStyle = '#A8E063'; cx.lineWidth = r0 * 0.9; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(...P(4)); cx.lineTo(...P(0)); cx.lineTo(...P(8)); cx.stroke();
+      cx.fillStyle = '#fff'; best.forEach((_, i) => { const [x, y] = P(i); cx.beginPath(); cx.arc(x, y, i === 4 || i === 8 ? r0 * 1.8 : r0, 0, 7); cx.fill(); });
+    }
+  });
+  prog(0.06, 'Suivi de la main…');
+  const dur = vid.duration && isFinite(vid.duration) ? vid.duration : 15;
+  const step = async (t) => { if (t <= lastT) return; lastT = t; await hands.send({ image: vid }); frames.push({ t, pts: last }); prog(0.06 + 0.9 * Math.min(t / dur, 1), `Suivi de la main… ${Math.round(Math.min(t / dur, 1) * 100)} %`); };
+  try {
+    if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+      vid.playbackRate = 0.5;
+      await new Promise(res => {
+        let done = false; const end = () => { if (!done) { done = true; res(); } };
+        const cb = async (now, meta) => { await step(meta.mediaTime); if (vid.ended || vid.currentTime >= dur - 0.02) end(); else vid.requestVideoFrameCallback(cb); };
+        vid.requestVideoFrameCallback(cb); vid.onended = () => setTimeout(end, 400);
+        vid.play().catch(end);
+      });
+    } else {
+      for (let t = 0; t < dur; t += 1 / 30) { vid.currentTime = t; await new Promise(r => vid.onseeked = r); await step(t); }
+    }
+  } catch (e) { return fail('L’analyse s’est arrêtée. Réessayez avec une vidéo plus courte.'); }
+  vid.pause();
+  if (frames.length < 20) return fail('La vidéo est trop courte. Filmez au moins 5 secondes.');
+  prog(0.98, 'Calcul du score…');
+  const data = RainetML.liveInput(frames, vid.videoWidth, vid.videoHeight);
+  finish(RainetML.score(model, data));
+}
+
+async function runExample() {
+  show('s-run'); prog(0.3, 'Vidéo d’exemple : calcul du score…');
+  const vid = $('vid'); vid.removeAttribute('src'); $('cv').getContext('2d').clearRect(0, 0, 9999, 9999);
+  const ex = await (await fetch('example.json')).json(); await modelReady;
+  setTimeout(() => finish(RainetML.score(model, { D_raw: ex.D, W_raw: ex.W, num_frames: ex.n, duration: ex.d }), true), 700);
+}
+
+function fail(msg) { $('errText').textContent = msg; show('s-err'); }
+
+function finish(r, example) {
+  prog(1);
+  if (!r.ok) return fail({ main: 'Votre main n’était visible que sur une partie de la vidéo. Gardez toute la main dans le cadre, avec de la lumière.', taps: 'On a compté moins de 5 tapotements. Touchez pouce et index 10 fois, vite et grand.', signal: 'Les tapotements ne sont pas assez nets. Écartez bien pouce et index à chaque fois.' }[r.error]);
+  const s = Math.max(0, Math.min(10, r.score10)), F = r.features, col = zoneColor(r.zone);
+  $('resScore').textContent = fr(s);
+  const arc = $('ringArc'); arc.setAttribute('stroke', col); arc.setAttribute('stroke-dasharray', `${(591 * s / 10).toFixed(0)} 591`);
+  $('resVerdict').textContent = r.zone <= 1 ? 'Gestes fluides' : r.zone === 2 ? 'Gestes un peu ralentis' : 'Gestes ralentis';
+  $('resVerdict').style.color = col;
+  const { next, n } = doseStatus();
+  $('resSub').textContent = r.zone >= 2 && next ? (n >= mins(next) - 20 ? `Votre prise de ${next} est due : pensez-y` : `Votre prochaine prise est à ${next}`) : (example ? 'Résultat sur une vidéo d’exemple' : 'Bien joué, test enregistré');
+  $('mRate').textContent = fr(F.frequency_median_denoised) + '/s';
+  $('mSpeed').textContent = Math.round(F.speed_median_denoised) + '°/s';
+  $('mAmp').textContent = Math.round(F.amplitude_median_denoised) + '°';
+  $('resPill').hidden = !(r.zone >= 2 && next);
+  $('resSent').textContent = example ? 'Exemple : rien n’est envoyé' : 'Envoyé à Claire, votre infirmière';
+  if (!example) { log.tests.push({ t: hm(new Date()), s }); save(); render(); }
+  show('s-res');
+}
+
+$('camInput').onchange = $('fileInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) analyzeFile(f); };
+$('exampleBtn').onclick = runExample;
+// ---------- live camera test ----------
+let stream = null, liveOn = false, liveCancel = false;
+function stopLive() { liveOn = false; if (stream) { stream.getTracks().forEach(tr => tr.stop()); stream = null; } }
+async function startLive() {
+  liveCancel = false;
+  show('s-live'); $('liveTitle').textContent = 'Montrez votre main'; $('liveCount').textContent = '0 / 10'; $('liveBar').style.width = '0%';
+  $('liveText').textContent = 'Ouverture de la caméra…';
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); }
+  catch (e) { return fail('La caméra n’est pas accessible. Autorisez la caméra pour cette page, ou utilisez « Choisir une vidéo ».'); }
+  const v = $('lvid'), cv = $('lcv'), cx = cv.getContext('2d');
+  v.srcObject = stream; await v.play().catch(() => {});
+  await new Promise(r => v.videoWidth ? r() : (v.onloadedmetadata = r));
+  $('liveText').textContent = 'Chargement du modèle d’IA…';
+  try { await Promise.all([loadHands(), modelReady]); } catch (e) { stopLive(); return fail('Le modèle n’a pas pu se charger. Vérifiez la connexion et réessayez.'); }
+  cv.width = v.videoWidth; cv.height = v.videoHeight;
+  let last = null;
+  hands.onResults(r => {
+    const L = r.multiHandLandmarks || []; let best = null, bs = 0;
+    for (const p of L) { const s = Math.hypot(p[0].x - p[4].x, p[0].y - p[4].y); if (s > bs) { bs = s; best = p; } }
+    last = best; cx.clearRect(0, 0, cv.width, cv.height);
+    if (best) {
+      const P = i => [best[i].x * cv.width, best[i].y * cv.height], r0 = Math.max(4, cv.width / 90);
+      cx.strokeStyle = '#A8E063'; cx.lineWidth = r0 * 0.9; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(...P(4)); cx.lineTo(...P(0)); cx.lineTo(...P(8)); cx.stroke();
+      cx.fillStyle = '#fff'; best.forEach((_, i) => { const [x, y] = P(i); cx.beginPath(); cx.arc(x, y, i === 4 || i === 8 ? r0 * 1.8 : r0, 0, 7); cx.fill(); });
+    }
+  });
+  const frames = []; let t0 = null, taps = 0, open = false, peak = 0, seen = 0, endAt = null;
+  liveOn = true; $('liveText').textContent = 'Placez toute la main dans le cadre';
+  while (liveOn) {
+    await new Promise(r => requestAnimationFrame(r));
+    if (!liveOn) break;
+    await hands.send({ image: v });
+    const now = performance.now() / 1000;
+    const a = last ? RainetML.angleAndWrist(last, cv.width, cv.height) : null;
+    if (t0 === null) {
+      seen = a ? seen + 1 : 0;
+      if (seen >= 8) { t0 = now; $('liveTitle').textContent = 'Tapez pouce et index !'; $('liveText').textContent = 'Le plus vite et le plus grand possible'; }
+      continue;
+    }
+    frames.push({ t: now, pts: last });
+    if (a) {
+      const ang = a[0]; peak = Math.max(peak, ang);
+      if (!open && ang > Math.max(18, 0.45 * peak)) open = true;
+      else if (open && ang < Math.max(8, 0.25 * peak)) { open = false; taps++; $('liveCount').textContent = `${Math.min(taps, 10)} / 10`; if (taps >= 10 && !endAt) endAt = now + 0.6; }
+    }
+    const el = now - t0; $('liveBar').style.width = Math.min(100, Math.max(taps * 10, el / 15 * 100)) + '%';
+    if ((endAt && now >= endAt) || el >= 15) break;
+  }
+  const w = cv.width, h = cv.height; stopLive();
+  if (liveCancel || !frames.length) return;
+  $('liveText').textContent = 'Calcul du score…';
+  if (frames.length < 20) return fail('Le test a été trop court. Tapez 10 fois, sans vous arrêter.');
+  finish(RainetML.score(model, RainetML.liveInput(frames, w, h)));
+}
+$('liveBtn').onclick = startLive;
+$('liveStop').onclick = () => { liveCancel = true; stopLive(); show('s-intro'); };
+
+new ResizeObserver(drawChart).observe($('chart'));
+render();
+setInterval(render, 60000);
+}
+</script>
+</body>
+</html>
