@@ -885,6 +885,22 @@ async function loadHistory() {
 
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 
+// Repli quand l'API clipboard est indisponible (page servie en http, hors localhost)
+function copyFallback(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.append(ta);
+  ta.select();
+  try {
+    if (!document.execCommand("copy")) throw new Error("execCommand a renvoyé false");
+  } finally {
+    ta.remove();
+  }
+}
+
 // ------------------------------------------------------------------ interface
 function bindSeg(id, attr, onPick) {
   $(id).addEventListener("click", (e) => {
@@ -920,8 +936,10 @@ $("copy").addEventListener("click", async () => {
       ? `${HAND_TITLE[h]} : non mesurée`
       : `${HAND_TITLE[h]} : ${fmt(r.score10, 1)}/10 (${ZONE_LABELS[zoneOf10(r.score10)]})`);
   }
+  const text = lines.join("\n");
   try {
-    await navigator.clipboard.writeText(lines.join("\n"));
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+    else copyFallback(text);   // contexte non sécurisé (http) : navigator.clipboard est absent
     btn.textContent = "Résumé copié ✓";
   } catch {
     btn.textContent = "Copie impossible";
