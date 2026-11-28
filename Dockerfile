@@ -3,9 +3,13 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
+# Les tests sont horodatés à l'heure du patient : l'heure de la dernière prise est saisie en heure de Paris,
+# et « minutes depuis la prise » n'a de sens que si le serveur compte dans le même fuseau.
+ENV TZ=Europe/Paris
+
 # OpenCV (tiré par mediapipe), MediaPipe Tasks et LightGBM (OpenMP) ont besoin de ces bibliothèques système
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgles2 libegl1 libgomp1 \
+ && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgles2 libegl1 libgomp1 tzdata \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
