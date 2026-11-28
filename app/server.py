@@ -437,3 +437,24 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, default=8000)
     args = ap.parse_args()
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+@app.get("/api/ask")
+def api_ask(q: str = "Say hi in one short creative sentence."):
+    import os
+    base = os.environ.get("HACKATHON_AI_BASE_URL", "").rstrip("/")
+    key = os.environ.get("HACKATHON_AI_KEY", "")
+    if not base or not key:
+        raise HTTPException(status_code=500, detail="HACKATHON_AI_BASE_URL/HACKATHON_AI_KEY not set")
+    body = json.dumps({
+        "model": "claude-sonnet",
+        "max_tokens": 200,
+        "temperature": 0.9,
+        "messages": [{"role": "user", "content": q}],
+    }).encode()
+    req = urllib.request.Request(
+        base + "/v1/messages", data=body, method="POST",
+        headers={"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read())
+    return {"answer": data["content"][0]["text"]}
