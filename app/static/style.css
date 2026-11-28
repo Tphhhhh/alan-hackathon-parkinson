@@ -292,3 +292,11 @@ button.redo { display: block; margin: 10px auto 0; }
   border-radius: 8px;
   pointer-events: none;
 }
+
+.demo-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(10,12,24,0.72); }
+.demo-card { background: #141a2e; color: #fff; border-radius: 16px; padding: 28px 32px; min-width: 340px; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+.demo-title { font: 700 18px Geist, system-ui, sans-serif; margin-bottom: 12px; }
+.demo-phase { font: 600 15px Geist, system-ui, sans-serif; color: #9db4ff; margin-bottom: 8px; }
+.demo-stats { font: 500 14px ui-monospace, monospace; color: #cfd8ff; }
+.demo-alert { margin-top: 16px; padding: 12px 16px; border-radius: 10px; background: #5b1a1a; color: #ffd7d7; font: 700 15px Geist, system-ui, sans-serif; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: 0.6; } }

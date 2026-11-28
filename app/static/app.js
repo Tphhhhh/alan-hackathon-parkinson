@@ -45,6 +45,32 @@ let tap = null;
 let lastTs = -1;
 let lastHands = [];
 let lastPinch = null; // {x, y, t, v} en pixels
+
+// ---- Mode démo : la caméra fait semblant d'être le capteur passif ----
+let demoTimer = null;
+function runDemo() {
+  const ov = document.getElementById("demoOverlay");
+  const ph = document.getElementById("demoPhase");
+  const st = document.getElementById("demoStats");
+  const al = document.getElementById("demoAlert");
+  ov.hidden = false; al.hidden = true;
+  ph.textContent = "① Mouvement détecté — suivi du membre…";
+  let phase = 1;
+  clearInterval(demoTimer);
+  demoTimer = setInterval(() => {
+    if (lastPinch) st.textContent = `x ${Math.round(lastPinch.x)} · y ${Math.round(lastPinch.y)} · v ${Math.round(lastPinch.v)} px/s`;
+    if (phase === 1 && lastPinch && lastPinch.v > 30) { phase = 2; ph.textContent = "② Ralentissement — phase OFF détectée…"; }
+    else if (phase === 2) {
+      phase = 3; ph.textContent = "③ Crise en cours…";
+      al.hidden = false;
+      clearInterval(demoTimer);
+      setTimeout(() => { ov.hidden = true; }, 6000);
+    }
+  }, 700);
+  setTimeout(() => { if (phase === 1) { phase = 2; ph.textContent = "② Ralentissement — phase OFF détectée…"; } }, 4000);
+}
+document.getElementById("demoBtn")?.addEventListener("click", runDemo);
+
 const curvePts = [];            // {t, a}
 const tapMarks = [];            // instants des tapotements comptés
 const fpsTimes = [];

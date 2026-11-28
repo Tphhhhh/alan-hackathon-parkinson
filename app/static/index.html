@@ -66,6 +66,7 @@
         </div>
 
         <button type="button" id="start" class="primary" disabled>Commencer · main droite</button>
+        <button type="button" id="demoBtn" class="ghost">▶ Mode démo (capteur passif)</button>
         <p class="kbd muted">Raccourci : barre d'espace</p>
       </div>
 
@@ -132,6 +133,14 @@
         </table>
       </div>
     </aside>
+<div id="demoOverlay" class="demo-overlay" hidden>
+      <div class="demo-card">
+        <div class="demo-title">📡 Capteur passif — salon</div>
+        <div id="demoPhase" class="demo-phase">Initialisation…</div>
+        <div id="demoStats" class="demo-stats">x – · y – · v – px/s</div>
+        <div id="demoAlert" class="demo-alert" hidden>🚨 Crise détectée — alerte envoyée au patient</div>
+      </div>
+    </div>
   </main>
 
   <script type="module" src="/static/app.js"></script>
