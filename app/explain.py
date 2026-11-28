@@ -26,7 +26,7 @@ tapotement pouce-index (10 tapotements par main, filmés à la webcam). Chaque m
 des neurologues. Le but est de suivre les fluctuations ON/OFF au fil de la journée.
 
 Écris en français, au « vous », 3 ou 4 phrases courtes, sans titre ni liste ni markdown :
-- ce que disent les notes et l'écart entre les mains, en mots simples ;
+- ce que disent les notes et l'écart entre les mains (champ ecart_mains : droite − gauche, en points sur 10), en mots simples ;
 - l'évolution depuis la séance précédente s'il y en a une, en la reliant au moment de la journée et au délai \
 depuis la dernière prise quand ils sont connus ;
 - ce qui pèse le plus sur la note (pauses, lenteur, ouverture réduite…).
@@ -44,6 +44,9 @@ def facts(rows, previous):
     hands = {HAND[r["hand"]]: hand_facts(r) for r in rows if r.get("ok")}
     ctx = next((r.get("context") for r in rows if r.get("context")), None) or {}
     out = {"heure": (rows[-1].get("timestamp") or "")[11:16], "mains": hands,
+           "ecart_mains": (round(next(iter(hands.values()))["note_sur_10"]
+                                 - list(hands.values())[1]["note_sur_10"], 1)
+                           if len(hands) == 2 else None),  # droite − gauche, positif = droite meilleure
            "moment": MOMENTS.get(ctx.get("moment"), ctx.get("moment")),
            "derniere_prise": ctx.get("last_dose"), "minutes_depuis_la_prise": ctx.get("minutes_since_dose"),
            "repas_dans_l_heure": ctx.get("meal_last_hour")}
