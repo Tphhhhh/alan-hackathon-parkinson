@@ -40,6 +40,7 @@ let state = "idle";             // idle | countdown | recording | scoring | betw
 let seance = null;              // { id, startedAt, context, results: { right, left }, step }
 let frames = [];
 let testStart = 0;
+let elapsedTimer = 0;
 let tap = null;
 let lastTs = -1;
 let lastHands = [];
@@ -430,6 +431,11 @@ async function startTest() {
   $("counter").hidden = false;
   testStart = lastTs;
   state = "recording";
+  clearInterval(elapsedTimer);
+  $("elapsed").textContent = "0,0 s";
+  elapsedTimer = setInterval(() => {
+    $("elapsed").textContent = `${fmt((performance.now() - testStart) / 1000, 1)} s`;
+  }, 200);
   renderSteps();
   await sleep(700);
   cd.hidden = true;
@@ -438,6 +444,7 @@ async function startTest() {
 async function finishTest() {
   if (state !== "recording") return;
   state = "scoring";
+  clearInterval(elapsedTimer);
   renderSteps();
   $("countdown").hidden = true;
   $("analysing").hidden = false;
