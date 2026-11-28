@@ -74,6 +74,19 @@ def test_zones_de_lecture():
     assert lents["zone"] >= 3  # ~2,4 ressemble surtout aux vidéos notées 3 : « Modéré », pas « 2 · léger »
 
 
+def test_note_sur_10_coherente_avec_le_verdict():
+    bundle = score.load_model()
+    med = [bundle["cv_by_rating"][k]["median"] for k in range(5)]
+    # chaque note médiane des neurologues tombe pile sur 10 / 7,5 / 5 / 2,5 / 0
+    assert [score.score10(score.equivalent(m, bundle)) for m in med] == [10.0, 7.5, 5.0, 2.5, 0.0]
+    for raw in np.linspace(0, 3.5, 36):
+        s10 = score.score10(score.equivalent(raw, bundle))
+        z = score.zone_of(raw, score.zone_thresholds(bundle))
+        bornes = [8.75, 6.25, 3.75, 1.25, 0]                       # mêmes bornes que la page
+        z10 = next((k for k in range(4) if s10 >= bornes[k]), 4)
+        assert abs(z10 - z) <= 1 and (z10 == z or abs(s10 - bornes[min(z, z10)]) < 0.1), (raw, s10, z, z10)
+
+
 def test_reechantillonnage_live_a_30_images_par_seconde():
     frames = live_frames(freq=3.0, amp_start=50, amp_end=50)
     hands = [[(h["label"], h["score"], [tuple(p) for p in h["points"]]) for h in f["hands"]] for f in frames]

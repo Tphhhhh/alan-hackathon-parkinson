@@ -110,10 +110,15 @@ def api_sessions():
         return []
     rows = [json.loads(line) for line in SESSIONS.read_text(encoding="utf-8").splitlines() if line.strip()]
     thresholds = score.zone_thresholds(score.load_model())
-    for r in rows:  # tests enregistrés avant l'ajout des zones : on les classe avec les seuils actuels
-        if r.get("ok") and r.get("zone") is None and r.get("severity") is not None:
-            r["zone"] = score.zone_of(r["severity"], thresholds)
-            r["zone_label"] = score.ZONE_LABELS[r["zone"]]
+    bundle = score.load_model()
+    for r in rows:  # tests enregistrés avant l'ajout des zones et de la note sur 10 : on les complète
+        if r.get("ok") and r.get("severity") is not None:
+            if r.get("zone") is None:
+                r["zone"] = score.zone_of(r["severity"], thresholds)
+                r["zone_label"] = score.ZONE_LABELS[r["zone"]]
+            if r.get("score10") is None:
+                r["equivalent"] = round(score.equivalent(r["severity"], bundle), 2)
+                r["score10"] = score.score10(r["equivalent"])
     return rows
 
 
@@ -156,7 +161,8 @@ def _labels_seen(frames):
 def _save(result):
     SESSIONS.parent.mkdir(exist_ok=True)
     keep = {k: result.get(k) for k in ("timestamp", "hand", "context", "ok", "error", "severity", "severity_class",
-                                       "severity_label", "zone", "zone_label", "readable", "taps", "warnings",
+                                       "severity_label", "score10", "equivalent", "zone", "zone_label",
+                                       "readable", "taps", "warnings",
                                        "detection_rate",
                                        "source_fps", "duration_s")}
     with _lock, SESSIONS.open("a", encoding="utf-8") as f:

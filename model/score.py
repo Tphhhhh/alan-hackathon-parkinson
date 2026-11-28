@@ -44,6 +44,23 @@ ZONE_TEXT = [
 ]
 
 
+def equivalent(severity, bundle):
+    """Indice brut → « équivalent neurologue » 0-4 : interpolation linéaire entre les notes médianes obtenues par
+    les vidéos notées 0, 1, 2, 3 et 4 par les neurologues (0,73 → 0, 1,11 → 1, …, 2,86 → 4), bornée à [0, 4].
+    Même ordre que l'indice brut ; un peu moins proche de la note des neurologues vidéo par vidéo
+    (MAE 0,72 contre 0,60) mais lisible : 3 correspond aux vidéos notées 3."""
+    ref = bundle.get("cv_by_rating") or {}
+    medians = [ref[k]["median"] for k in range(5) if k in ref]
+    if len(medians) != 5:
+        return float(np.clip(severity, 0, 4))
+    return float(np.interp(severity, medians, [0, 1, 2, 3, 4]))
+
+
+def score10(eq):
+    """Note sur 10 pour l'affichage : 10 = geste normal, 0 = très ralenti ; 2,5 points = 1 point neurologue."""
+    return round(10 * (1 - eq / 4), 1)
+
+
 def zone_thresholds(bundle):
     ref = bundle.get("cv_by_rating") or {}
     medians = [ref[k]["median"] for k in range(5) if k in ref]
@@ -164,9 +181,12 @@ def score_series(data):
 
     thresholds = zone_thresholds(bundle)
     zone = zone_of(severity, thresholds)
+    eq = equivalent(severity, bundle)
     result.update(
         ok=True,
-        severity=round(severity, 2),
+        score10=score10(eq),                       # note affichée : sur 10, 10 = normal
+        equivalent=round(eq, 2),                   # équivalent note des neurologues, 0-4
+        severity=round(severity, 2),               # indice brut du modèle de Rochester
         severity_class=int(round(severity)),       # arrondi brut, gardé pour référence
         severity_label=SEVERITY_LABELS[int(round(severity))],
         zone=zone,                                 # catégorie des neurologues la plus proche : c'est elle qu'on affiche
@@ -198,8 +218,8 @@ def print_report(r):
     if not r.get("ok"):
         print(f"Vidéo inexploitable : {r.get('error')}")
     else:
-        print(f"Note de sévérité : {r['severity']:.2f} / 4  →  {r['zone_label']} "
-              f"(proche des vidéos notées {r['zone']} par les neurologues)")
+        print(f"Note : {r['score10']:.1f} / 10  →  {r['zone_label']} (équivalent neurologue {r['equivalent']:.1f} / 4, "
+              f"indice brut {r['severity']:.2f})")
         for key, (label, unit, _) in READABLE.items():
             print(f"  {label:38s} {r['readable'][key]} {unit}".rstrip())
     print(f"  main détectée sur {r['detection_rate']:.0%} de {r['num_frames']} images ({r['duration_s']} s)")

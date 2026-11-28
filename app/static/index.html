@@ -74,6 +74,7 @@
         <div class="gauge-box">
           <canvas id="gauge"></canvas>
         </div>
+        <div id="bigScore" class="big-score"><span id="score10">–</span><small>/10</small></div>
         <div id="verdict" class="verdict">–</div>
         <div id="verdictText" class="verdict-text"></div>
         <div id="delta" class="delta" hidden></div>
@@ -84,9 +85,9 @@
           <canvas id="bars"></canvas>
         </div>
         <ul id="warnings" class="warnings"></ul>
-        <p class="fine">Indice <b id="scoreValue">–</b> sur l'échelle du modèle de l'université de Rochester (2023).
-          Verdict : catégorie MDS-UPDRS 3.4 dont les vidéos notées par les neurologues ont l'indice le plus proche.
-          Outil de suivi, pas de diagnostic.</p>
+        <p class="fine">Note sur 10 : 10 = geste normal, 0 = geste très ralenti. Recalée sur les notes des neurologues
+          (MDS-UPDRS 3.4) des vidéos de l'étude de Rochester (2023) : 2,5 points = 1 point de leur échelle.
+          Indice brut du modèle : <b id="scoreValue">–</b>. Outil de suivi, pas de diagnostic.</p>
         <button type="button" id="again" class="primary">Refaire un test</button>
       </div>
 

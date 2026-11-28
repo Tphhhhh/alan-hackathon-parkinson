@@ -399,14 +399,15 @@ async function finishTest() {
   loadHistory();
 }
 
-// ------------------------------------------------------------------ lecture du résultat : bon ou mauvais ?
-// Zones = catégorie des neurologues dont la note médiane est la plus proche (seuils fournis par /api/zones).
-const GMAX = 3.5;               // le modèle dépasse rarement 3,4 : jauge de 0 à 3,5
-const ZONE_COLORS = ["#1f9d55", "#74b816", "#e0a100", "#e8590c", "#c92a2a"];
-const ZONE_BG = ["#e9f7ef", "#f1f8e4", "#fdf5dc", "#fdeee4", "#fbe7e7"];
+// ------------------------------------------------------------------ lecture du résultat : note sur 10
+// Note sur 10 calculée par le serveur : 10 = geste normal, 0 = très ralenti, recalée sur les notes des neurologues
+// (2,5 points = 1 point de leur échelle). Chaque zone = une catégorie des neurologues, centrée sur 10 / 7,5 / 5 / 2,5 / 0.
+const ZONE_LABELS = ["Normal", "Minime", "Léger", "Modéré", "Sévère"];
+const ZONE_COLORS = ["#1f9d55", "#74b816", "#f2a900", "#e03131", "#8f1414"];
+const ZONE_BG = ["#e9f7ef", "#f1f8e4", "#fdf5dc", "#fde4e4", "#f6d5d5"];
+const ZONE_MIN10 = [8.75, 6.25, 3.75, 1.25, 0];   // note minimale de chaque zone
 const MOMENT_SHORT = { off_matin: "Réveil", pic_on: "+1 h", fin_de_dose: "Avant prise", demande: "Bloqué" };
-const DELTA_MIN = 0.35;         // écart d'indice jugé parlant entre deux tests (provisoire)
-let zones = { thresholds: [0.5, 1.5, 2.5, 3.5], labels: ["Normal", "Minime", "Léger", "Modéré", "Sévère"] };
+const DELTA_MIN10 = 1.0;        // écart jugé parlant entre deux tests (provisoire)
 let sessionsCache = [];
 let gaugeValue = null;
 let gaugeAnim = 0;
@@ -416,39 +417,20 @@ function todayStr() {
   const d = new Date();   // date locale, comme les horodatages du serveur
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
-
-// Position 0..1 sur la jauge et la courbe : chaque zone a la même place, sinon « Minime » et « Léger »
-// (zones étroites) seraient illisibles.
-function zpos(v) {
-  const b = [0, ...zones.thresholds, GMAX];
-  const x = Math.min(Math.max(v, 0), GMAX);
-  let z = 0;
-  while (z < 4 && x >= b[z + 1]) z++;
-  return (z + (x - b[z]) / (b[z + 1] - b[z])) / 5;
-}
-
-function zoneOf(v) {
-  let z = 0;
-  while (z < zones.thresholds.length && v >= zones.thresholds[z]) z++;
-  return z;
-}
-
-async function loadZones() {
-  try {
-    zones = await (await fetch("/api/zones")).json();
-  } catch {
-    /* seuils par défaut */
-  }
-  drawDay();
-}
+const zoneOf10 = (s) => {
+  for (let z = 0; z < 4; z++) if (s >= ZONE_MIN10[z]) return z;
+  return 4;
+};
+const zoneTop10 = (z) => (z === 0 ? 10 : ZONE_MIN10[z - 1]);
 
 function drawGauge(target) {
   cancelAnimationFrame(gaugeAnim);
   gaugeValue = target;
   const t0 = performance.now();
   const step = (now) => {
-    const k = Math.min((now - t0) / 900, 1);
-    renderGauge(target == null ? null : target * (1 - Math.pow(1 - k, 3)));
+    const k = Math.min((now - t0) / 1000, 1);
+    // l'aiguille part de 10 (normal) et descend jusqu'à la note : une mauvaise note « tombe »
+    renderGauge(target == null ? null : 10 - (10 - target) * (1 - Math.pow(1 - k, 3)));
     if (k < 1) gaugeAnim = requestAnimationFrame(step);
   };
   gaugeAnim = requestAnimationFrame(step);
@@ -461,31 +443,35 @@ function renderGauge(v) {
   const W = c.width;
   const H = c.height;
   ctx.clearRect(0, 0, W, H);
-  const thick = 24 * r;
+  const thick = 26 * r;
   const cy = H - 20 * r;
   const R = Math.min(W / 2 - thick, cy - thick / 2 - 2 * r);
   const cx = W / 2;
-  const ang = (x) => Math.PI + zpos(x) * Math.PI;
-  const bounds = [0, ...zones.thresholds, GMAX];
-  const current = v == null ? null : zoneOf(v);
+  const ang = (s) => Math.PI + (Math.min(Math.max(s, 0), 10) / 10) * Math.PI;   // 0 à gauche, 10 à droite
+  const current = v == null ? null : zoneOf10(v);
   ctx.lineWidth = thick;
   ctx.lineCap = "butt";   // sinon l'arrondi de l'aiguille de l'image précédente déborde sur les segments
   for (let z = 0; z < 5; z++) {
-    const a0 = ang(bounds[z]);
-    const a1 = ang(Math.min(bounds[z + 1], GMAX));
-    if (a1 <= a0) continue;
     ctx.strokeStyle = ZONE_COLORS[z];
-    ctx.globalAlpha = current == null || current === z ? 1 : 0.3;
+    ctx.globalAlpha = current == null || current === z ? 1 : 0.28;
     ctx.beginPath();
-    ctx.arc(cx, cy, R, a0 + 0.015, a1 - 0.015);
+    ctx.arc(cx, cy, R, ang(ZONE_MIN10[z]) + 0.012, ang(zoneTop10(z)) - 0.012);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#5d6679";
-  ctx.font = `600 ${12 * r}px system-ui`;
   ctx.textAlign = "center";
-  ctx.fillText("mieux", cx - R, cy + 16 * r);
-  ctx.fillText("moins bien", cx + R, cy + 16 * r);
+  ctx.textBaseline = "middle";
+  ctx.font = `600 ${11 * r}px system-ui`;
+  for (let s = 0; s <= 10; s += 2) {   // graduations à l'intérieur de l'arc
+    const a = ang(s);
+    ctx.fillText(String(s), cx + Math.cos(a) * (R - thick / 2 - 12 * r), cy + Math.sin(a) * (R - thick / 2 - 12 * r));
+  }
+  ctx.font = `700 ${12 * r}px system-ui`;
+  ctx.fillStyle = ZONE_COLORS[4];
+  ctx.fillText("ralenti", cx - R, cy + 14 * r);
+  ctx.fillStyle = ZONE_COLORS[0];
+  ctx.fillText("normal", cx + R, cy + 14 * r);
   if (v == null) return;
   const a = ang(v);
   ctx.strokeStyle = "#15203a";
@@ -493,7 +479,7 @@ function renderGauge(v) {
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(cx, cy);
-  ctx.lineTo(cx + Math.cos(a) * (R - 4 * r), cy + Math.sin(a) * (R - 4 * r));
+  ctx.lineTo(cx + Math.cos(a) * (R + thick / 2 - 2 * r), cy + Math.sin(a) * (R + thick / 2 - 2 * r));
   ctx.stroke();
   ctx.fillStyle = "#15203a";
   ctx.beginPath();
@@ -507,11 +493,14 @@ function showResult(r, prev) {
   card.hidden = false;
   card.className = "card";
   const verdict = $("verdict");
+  const big = $("bigScore");
   verdict.className = "verdict";
+  big.className = "big-score";
   $("resHand").textContent = HAND_FR[r.hand] ?? HAND_FR[hand];
   const err = $("resultError");
   if (!r.ok) {
     drawGauge(null);
+    $("score10").textContent = "–";
     verdict.textContent = "Test à refaire";
     $("verdictText").textContent = "";
     $("scoreValue").textContent = "–";
@@ -522,14 +511,14 @@ function showResult(r, prev) {
     drawBars([]);
   } else {
     err.hidden = true;
-    const z = r.zone ?? zoneOf(r.severity);
-    card.classList.add(`z${z}`);
-    verdict.classList.add(`z${z}`);
-    verdict.textContent = r.zone_label ?? zones.labels[z];
+    const z = zoneOf10(r.score10);
+    for (const el of [card, verdict, big]) el.classList.add(`z${z}`);
+    $("score10").textContent = fmt(r.score10, 1);
+    verdict.textContent = ZONE_LABELS[z];
     $("verdictText").textContent = r.zone_text ?? "";
-    $("scoreValue").textContent = `${fmt(r.severity, 1)} / 4`;
-    drawGauge(r.severity);
-    showDelta({ ...r, zone: z }, prev);
+    $("scoreValue").textContent = `${fmt(r.severity, 2)} / 4`;
+    drawGauge(r.score10);
+    showDelta(r, prev);
     $("metrics").innerHTML = READABLE.map(([k, label, unit, d]) =>
       `<div class="metric"><div class="v">${fmt(r.readable[k], d)}${unit ? `<small> ${unit}</small>` : ""}</div><div class="k">${label}</div></div>`,
     ).join("");
@@ -543,22 +532,23 @@ function showResult(r, prev) {
 
 function showDelta(r, prev) {
   const el = $("delta");
-  if (!prev || prev.severity == null) {
+  if (!prev || prev.score10 == null) {
     el.hidden = true;
     return;
   }
-  const d = r.severity - prev.severity;
-  const dz = r.zone - (prev.zone ?? zoneOf(prev.severity));
+  const d = r.score10 - prev.score10;   // positif = mieux
+  const z0 = zoneOf10(prev.score10);
+  const z1 = zoneOf10(r.score10);
   const at = prev.timestamp.slice(11, 16);
-  const from = `${prev.zone_label ?? zones.labels[zoneOf(prev.severity)]} → ${zones.labels[r.zone]}`;
+  const pts = `${d > 0 ? "+" : "−"}${fmt(Math.abs(d), 1)} pt${Math.abs(d) >= 2 ? "s" : ""}`;
   let cls = "same";
-  let txt = `= Stable par rapport à ${at} (${zones.labels[r.zone]})`;
-  if (d >= DELTA_MIN || (dz > 0 && d >= 0.15)) {
+  let txt = `= Stable depuis ${at} (${fmt(prev.score10, 1)} → ${fmt(r.score10, 1)})`;
+  if (d <= -DELTA_MIN10 || (z1 > z0 && d <= -0.5)) {
     cls = "worse";
-    txt = `▼ Moins bien qu'à ${at} · ${from}`;
-  } else if (d <= -DELTA_MIN || (dz < 0 && d <= -0.15)) {
+    txt = `▼ ${pts} depuis ${at} · ${ZONE_LABELS[z0]} → ${ZONE_LABELS[z1]}`;
+  } else if (d >= DELTA_MIN10 || (z1 < z0 && d >= 0.5)) {
     cls = "better";
-    txt = `▲ Mieux qu'à ${at} · ${from}`;
+    txt = `▲ ${pts} depuis ${at} · ${ZONE_LABELS[z0]} → ${ZONE_LABELS[z1]}`;
   }
   el.className = `delta ${cls}`;
   el.textContent = txt;
@@ -576,21 +566,20 @@ function drawDay() {
   const padR = 10 * r;
   const padT = 6 * r;
   const padB = 34 * r;
-  const y = (v) => padT + zpos(v) * (H - padT - padB);
-  const bounds = [0, ...zones.thresholds, GMAX];
+  const y = (s) => padT + (1 - Math.min(Math.max(s, 0), 10) / 10) * (H - padT - padB);   // 10 en haut
   ctx.font = `600 ${11 * r}px system-ui`;
   ctx.textBaseline = "middle";
-  for (let z = 0; z < 5; z++) {   // bandes : en haut « Normal », en bas « Sévère » → une chute = moins bien
-    const y0 = y(bounds[z]);
-    const y1 = y(Math.min(bounds[z + 1], GMAX));
+  for (let z = 0; z < 5; z++) {
+    const y0 = y(zoneTop10(z));
+    const y1 = y(ZONE_MIN10[z]);
     ctx.fillStyle = ZONE_BG[z];
     ctx.fillRect(padL, y0, W - padL - padR, y1 - y0);
     ctx.fillStyle = ZONE_COLORS[z];
     ctx.textAlign = "right";
-    ctx.fillText(zones.labels[z], padL - 6 * r, (y0 + y1) / 2);
+    ctx.fillText(ZONE_LABELS[z], padL - 6 * r, (y0 + y1) / 2);
   }
   const pts = sessionsCache
-    .filter((s) => s.ok && s.hand === hand && s.timestamp?.startsWith(todayStr()))
+    .filter((s) => s.ok && s.score10 != null && s.hand === hand && s.timestamp?.startsWith(todayStr()))
     .slice(-8);
   if (!pts.length) {
     ctx.fillStyle = "#5d6679";
@@ -605,23 +594,27 @@ function drawDay() {
   ctx.lineWidth = 2.5 * r;
   ctx.lineJoin = "round";
   ctx.beginPath();
-  pts.forEach((p, i) => (i ? ctx.lineTo(x(i), y(p.severity)) : ctx.moveTo(x(i), y(p.severity))));
+  pts.forEach((p, i) => (i ? ctx.lineTo(x(i), y(p.score10)) : ctx.moveTo(x(i), y(p.score10))));
   ctx.stroke();
   pts.forEach((p, i) => {
-    ctx.fillStyle = ZONE_COLORS[p.zone ?? zoneOf(p.severity)];
+    const px = x(i);
+    const py = y(p.score10);
+    ctx.fillStyle = ZONE_COLORS[zoneOf10(p.score10)];
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2.5 * r;
     ctx.beginPath();
-    ctx.arc(x(i), y(p.severity), 8 * r, 0, Math.PI * 2);
+    ctx.arc(px, py, 8 * r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#15203a";
     ctx.textAlign = "center";
+    ctx.fillStyle = "#15203a";
+    ctx.font = `700 ${11 * r}px system-ui`;
+    ctx.fillText(fmt(p.score10, 1), px, py < padT + 18 * r ? py + 16 * r : py - 15 * r);
     ctx.font = `600 ${11 * r}px system-ui`;
-    ctx.fillText(p.timestamp.slice(11, 16), x(i), H - padB + 11 * r);
+    ctx.fillText(p.timestamp.slice(11, 16), px, H - padB + 11 * r);
     ctx.fillStyle = "#5d6679";
     ctx.font = `${10 * r}px system-ui`;
-    ctx.fillText(MOMENT_SHORT[p.context?.moment] ?? "", x(i), H - padB + 25 * r);
+    ctx.fillText(MOMENT_SHORT[p.context?.moment] ?? "", px, H - padB + 25 * r);
   });
 }
 
@@ -633,9 +626,13 @@ async function loadHistory() {
   }
   const rows = sessionsCache.filter((r) => r.timestamp?.startsWith(todayStr())).slice().reverse();
   $("historyBody").innerHTML = rows.length
-    ? rows.map((r) => `<tr><td>${r.timestamp.slice(11, 16)}</td><td>${HAND_FR[r.hand] ?? "–"}</td>`
-      + `<td>${MOMENTS[r.context?.moment] ?? "–"}</td>`
-      + `<td>${r.ok ? `<span class="pill s${r.zone}">${r.zone_label}</span>` : '<span class="muted">refusé</span>'}</td></tr>`).join("")
+    ? rows.map((r) => {
+      const z = r.ok && r.score10 != null ? zoneOf10(r.score10) : null;
+      const cell = z == null ? '<span class="muted">refusé</span>'
+        : `<span class="pill s${z}">${fmt(r.score10, 1)}/10</span> ${ZONE_LABELS[z]}`;
+      return `<tr><td>${r.timestamp.slice(11, 16)}</td><td>${HAND_FR[r.hand] ?? "–"}</td>`
+        + `<td>${MOMENTS[r.context?.moment] ?? "–"}</td><td>${cell}</td></tr>`;
+    }).join("")
     : '<tr><td colspan="4" class="muted">Aucun test pour l\'instant</td></tr>';
   drawDay();
 }
@@ -679,6 +676,5 @@ window.addEventListener("resize", () => {
 const now = new Date();
 $("lastDose").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 if (location.hash === "#debug") window.__debug = { showResult, drawDay };  // répétitions : afficher un résultat sans tapoter
-loadZones();
 loadHistory();
 init();

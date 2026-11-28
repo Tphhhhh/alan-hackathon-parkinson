@@ -19,14 +19,23 @@ Déroulé : choisir la main, la montrer à la caméra (le bandeau passe au vert)
 barre d'espace, tapoter 10 fois. Le test s'arrête seul au 10e tapotement et affiche la note, les mesures et
 l'amplitude de chaque tapotement. Chaque test est ajouté à `data/sessions.jsonl` (non versionné).
 
-## Lire le résultat
+## Lire le résultat : une note sur 10
 
-Le modèle tasse l'échelle 0-4 : les vidéos notées 0, 1, 2, 3 et 4 par les neurologues y obtiennent en médiane
-0,73 / 1,11 / 1,60 / 2,08 / 2,86. Arrondir l'indice induirait en erreur (2,3 deviendrait « 2 · léger » alors que
-ces vidéos ressemblent surtout à celles notées 3). La page affiche donc un **verdict** : la catégorie des
-neurologues dont la médiane est la plus proche (Normal < 0,92 ≤ Minime < 1,36 ≤ Léger < 1,84 ≤ Modéré < 2,47 ≤ Sévère),
-avec une jauge colorée, l'écart avec le test précédent de la même main et la courbe des tests du jour
-(en haut = mieux). L'indice brut reste affiché en petit.
+Le modèle de Rochester sort un indice de 0 à 4 qui tasse l'échelle : les vidéos notées 0, 1, 2, 3 et 4 par les
+neurologues y obtiennent en médiane 0,73 / 1,11 / 1,60 / 2,08 / 2,86. On le recale sur ces repères (interpolation
+linéaire) puis on l'affiche **sur 10, où 10 = geste normal** : chaque repère tombe sur 10 / 7,5 / 5 / 2,5 / 0,
+et 2,5 points valent 1 point de l'échelle des neurologues.
+
+| Note sur 10 | ≥ 8,75 | 6,25 – 8,75 | 3,75 – 6,25 | 1,25 – 3,75 | < 1,25 |
+|---|---|---|---|---|---|
+| Verdict | Normal (vert) | Minime (vert clair) | Léger (jaune) | Modéré (rouge) | Sévère (rouge foncé) |
+
+Le recalage garde l'ordre des tests mais colle un peu moins à la note des neurologues vidéo par vidéo (écart moyen
+0,72 point contre 0,60 pour l'indice brut ; note exacte 44 % contre 51 %, sachant que deux neurologues experts ne
+sont d'accord que dans 51 % des cas). L'indice brut reste enregistré et affiché en petit.
+
+La page montre la note en grand, une jauge de « ralenti » à « normal », l'écart avec le test précédent de la même
+main (en points sur 10) et la courbe des tests du jour (en haut = mieux).
 
 Pour imiter un état OFF en démo : petits tapotements (10-15°), de plus en plus petits, à 2-3 par seconde avec
 une hésitation. Un geste lent mais ample n'est pas « mauvais » pour le modèle, et un rythme très lent sort de

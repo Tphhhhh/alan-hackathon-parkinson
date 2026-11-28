@@ -9,9 +9,9 @@
   --video-bg: #0f1626;
   --s0: #1f9d55;
   --s1: #74b816;
-  --s2: #e0a100;
-  --s3: #e8590c;
-  --s4: #c92a2a;
+  --s2: #f2a900;
+  --s3: #e03131;
+  --s4: #8f1414;
   --radius: 16px;
   color-scheme: light;
 }
@@ -131,7 +131,7 @@ button.link { border: 0; background: none; color: var(--muted); font: inherit; f
 
 /* --- Résultat --- */
 .pill { padding: 4px 11px; border-radius: 999px; font-weight: 700; font-size: 13px; color: #fff; background: var(--muted); }
-.pill.s0 { background: var(--s0); } .pill.s1 { background: var(--s1); } .pill.s2 { background: var(--s2); color: #1b1300; }
+.pill.s0 { background: var(--s0); } .pill.s1 { background: var(--s1); } .pill.s2 { background: var(--s2); color: #241900; }
 .pill.s3 { background: var(--s3); } .pill.s4 { background: var(--s4); }
 
 /* Teinte de la carte selon le verdict : lisible du fond de la salle */
@@ -139,12 +139,16 @@ button.link { border: 0; background: none; color: var(--muted); font: inherit; f
 #result.z0 { border-top-color: var(--s0); background: linear-gradient(#e9f7ef, var(--card) 45%); }
 #result.z1 { border-top-color: var(--s1); background: linear-gradient(#f1f8e4, var(--card) 45%); }
 #result.z2 { border-top-color: var(--s2); background: linear-gradient(#fdf5dc, var(--card) 45%); }
-#result.z3 { border-top-color: var(--s3); background: linear-gradient(#fdeee4, var(--card) 45%); }
-#result.z4 { border-top-color: var(--s4); background: linear-gradient(#fbe7e7, var(--card) 45%); }
+#result.z3 { border-top-color: var(--s3); background: linear-gradient(#fde4e4, var(--card) 45%); }
+#result.z4 { border-top-color: var(--s4); background: linear-gradient(#f6d5d5, var(--card) 45%); }
 .gauge-box { margin-top: 4px; }
 #gauge { width: 100%; height: 150px; display: block; }
-.verdict { text-align: center; font-size: 46px; font-weight: 800; line-height: 1.05; margin-top: -6px; letter-spacing: -.01em; }
-.verdict.z0 { color: var(--s0); } .verdict.z1 { color: #4d7c0f; } .verdict.z2 { color: #a16207; }
+.verdict { text-align: center; font-size: 30px; font-weight: 800; line-height: 1.05; margin-top: 10px; letter-spacing: -.01em; }
+.big-score { text-align: center; font-size: 84px; font-weight: 800; line-height: 1; margin-top: -4px; letter-spacing: -.02em; }
+.big-score small { font-size: 30px; font-weight: 700; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+.big-score.z0 { color: var(--s0); } .big-score.z1 { color: #4d7c0f; } .big-score.z2 { color: #b07a00; }
+.big-score.z3 { color: var(--s3); } .big-score.z4 { color: var(--s4); }
+.verdict.z0 { color: var(--s0); } .verdict.z1 { color: #4d7c0f; } .verdict.z2 { color: #b07a00; }
 .verdict.z3 { color: var(--s3); } .verdict.z4 { color: var(--s4); }
 .verdict-text { text-align: center; color: var(--muted); margin-top: 4px; }
 .delta { margin: 14px auto 0; width: fit-content; padding: 8px 14px; border-radius: 12px; font-weight: 700; font-size: 15px; }
