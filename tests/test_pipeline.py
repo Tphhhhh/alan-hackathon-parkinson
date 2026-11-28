@@ -381,3 +381,17 @@ def test_explain_facts_signe_ecart_mains_et_template():
     # aucune main exploitable : message de repli explicite
     bad = row("right", None, "2026-11-28T10:00:00", ok=False)
     assert "Aucun test exploitable" in explain.template(explain.facts([bad], None))
+
+
+def test_score_series_refuse_si_main_trop_rarement_vue_ou_trop_peu_de_tapotements():
+    """Gardes-fours de score_series : main vue sur moins de 50 % des images, ou moins de 5 tapotements -> ok=False."""
+    # main absente sur presque toute la séance
+    data = score.synthetic(freq=3.0, amp_start=50, amp_end=48)
+    D = np.array(data["D_raw"], dtype=float)
+    D[: int(len(D) * 0.7)] = capture.NOT_FOUND
+    res = score.score_series({**data, "D_raw": D})
+    assert res["ok"] is False and "main visible sur" in res["error"] and "50%" in res["error"]
+
+    # 6 tapotements seulement : la note est calculée mais un avertissement « 10 attendus » est émis
+    res = score.score_series(score.synthetic(freq=3.0, amp_start=50, amp_end=48, taps=6))
+    assert res["ok"] is True and any("seulement 6 tapotements détectés (10 attendus)" in w for w in res["warnings"])
