@@ -66,6 +66,18 @@ app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0
                    allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
 
 
+@app.middleware("http")
+async def no_stale_page(request, call_next):
+    """La page, son CSS et son JS changent souvent pendant le hackathon : le navigateur revalide à chaque
+    chargement (simple aller-retour 304 si rien n'a changé) au lieu de garder une ancienne version en cache.
+    MediaPipe JS et le modèle de main (gros et fixes) restent en cache normal."""
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or (path.startswith("/static/") and not path.startswith("/static/vendor/")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 class Hand(BaseModel):
     label: str
     score: float
