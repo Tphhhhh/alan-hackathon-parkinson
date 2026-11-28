@@ -49,7 +49,8 @@ def facts(rows, previous):
                 "facteurs": facteurs,
                 "mesures": r.get("readable"), "avertissements": r.get("warnings") or []}
 
-    hands = {HAND[r["hand"]]: hand_facts(r) for r in rows if r.get("ok")}
+    # ligne corrompue avec ok=True mais main absente/inconnue : ignorée, pas de KeyError sur HAND[...]
+    hands = {HAND[r["hand"]]: hand_facts(r) for r in rows if r.get("ok") and r.get("hand") in HAND}
     # contexte non dict (ligne ancienne corrompue) : ignoré, pas d'AttributeError sur ctx.get
     ctx = next((r.get("context") for r in rows if isinstance(r.get("context"), dict)), None) or {}
     notes = {h: f["note_sur_10"] for h, f in hands.items()}
@@ -62,7 +63,8 @@ def facts(rows, previous):
            "repas_dans_l_heure": ctx.get("meal_last_hour")}
     if previous:
         out["seance_precedente"] = {"heure": _hhmm(previous[-1].get("timestamp")),
-                                    "notes": {HAND[r["hand"]]: r.get("score10") for r in previous if r.get("ok")}}
+                                    "notes": {HAND[r["hand"]]: r.get("score10") for r in previous
+                                              if r.get("ok") and r.get("hand") in HAND}}
     return out
 
 
