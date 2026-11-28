@@ -929,7 +929,8 @@ $("copy").addEventListener("click", async () => {
   setTimeout(() => (btn.textContent = "Copier le résumé"), 2000);
 });
 document.addEventListener("keydown", (e) => {
-  if (e.code !== "Space" || e.target.matches("input, select")) return;
+  // on ignore les champs ET les boutons : un bouton focalisé active déjà son propre clic avec Espace
+  if (e.code !== "Space" || e.target.matches("input, select, textarea, button")) return;
   e.preventDefault();
   if (state === "recording") finishTest();
   else if (state === "between") startTest();
