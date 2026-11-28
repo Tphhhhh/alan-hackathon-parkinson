@@ -103,6 +103,8 @@ def template(d):
         s += f" Moment de la journée : {d['moment']}"
         if d.get("minutes_depuis_la_prise") is not None:
             s += f", {d['minutes_depuis_la_prise']} min après la dernière prise"
+            if d.get("derniere_prise"):
+                s += f" ({d['derniere_prise']})"
         s += "."
     if len(hands) == 2:
         (h1, f1), (h2, f2) = hands.items()
