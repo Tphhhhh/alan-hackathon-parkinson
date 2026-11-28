@@ -87,7 +87,12 @@ async function init() {
   } catch (e) {
     const hint = $("hint");
     hint.className = "hint warn";
-    hint.textContent = `Caméra indisponible : ${e.message} `;
+    const why = e?.name === "NotAllowedError"
+      ? "accès refusé : autorisez la caméra dans les réglages du navigateur (icône cadenas de la barre d'adresse)"
+      : e?.name === "NotFoundError"
+        ? "aucune caméra détectée sur cet appareil"
+        : e.message;
+    hint.textContent = `Caméra indisponible : ${why} `;
     const retry = document.createElement("button");
     retry.type = "button";
     retry.className = "link";
