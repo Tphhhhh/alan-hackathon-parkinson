@@ -17,3 +17,17 @@ node_modules/
 # Système
 .DS_Store
 Thumbs.db
+
+# Modèle MediaPipe, téléchargé automatiquement (7,8 Mo)
+model/artifacts/hand_landmarker.task
+
+# Vidéos de test et sorties locales (données de santé : ne pas versionner)
+videos/
+*.mp4
+*.webm
+*.mov
+resultat*.json
+
+# Démo live : MediaPipe JS téléchargé au démarrage (15 Mo) et historique local des tests
+app/static/vendor/
+data/

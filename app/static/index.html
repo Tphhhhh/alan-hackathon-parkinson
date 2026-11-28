@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test de tapotement</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <div class="brand"><span class="dot"></span>Test de tapotement</div>
+      <div class="sub">Suivi des fluctuations ON/OFF de Parkinson · démo</div>
+    </div>
+    <div id="engine" class="engine">Chargement du suivi de la main…</div>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div class="video-wrap">
+        <video id="video" class="mirror" playsinline muted></video>
+        <canvas id="overlay" class="mirror"></canvas>
+        <div id="hint" class="hint">Autorisez l'accès à la caméra</div>
+        <div id="countdown" class="countdown" hidden></div>
+        <div id="counter" class="counter" hidden><b id="tapCount">0</b><span>/ 10</span><span id="liveRate" class="rate"></span></div>
+        <div id="analysing" class="analysing" hidden><span class="spinner"></span>Analyse en cours…</div>
+      </div>
+      <div class="curve-box">
+        <div class="curve-head"><span>Ouverture pouce–index, en degrés</span><span id="fps" class="muted"></span></div>
+        <canvas id="curve"></canvas>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="card" id="setup">
+        <h2>Nouvelle séance</h2>
+        <p class="instr">Les <b>deux mains</b>, l'une après l'autre (droite puis gauche) : 10 tapotements de l'index
+          contre le pouce, aussi <b>grand</b> et aussi <b>vite</b> que possible, <b>sans vous arrêter</b>.</p>
+
+        <label class="label" for="moment">Moment de la journée</label>
+        <select id="moment">
+          <option value="off_matin">Au réveil, avant la 1re prise</option>
+          <option value="pic_on">1 h à 1 h 30 après une prise</option>
+          <option value="fin_de_dose">Juste avant une prise</option>
+          <option value="demande">À la demande (je me sens bloqué)</option>
+        </select>
+
+        <div class="row">
+          <div>
+            <label class="label" for="lastDose">Dernière prise</label>
+            <input type="time" id="lastDose">
+          </div>
+          <div>
+            <span class="label">Repas dans l'heure</span>
+            <div class="seg small" id="mealSeg" role="group" aria-label="Repas dans l'heure">
+              <button type="button" data-meal="true" aria-pressed="false">Oui</button>
+              <button type="button" data-meal="false" aria-pressed="true">Non</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="start" class="primary" disabled>Commencer · main droite</button>
+        <p class="kbd muted">Raccourci : barre d'espace</p>
+      </div>
+
+      <div class="card" id="stepCard" hidden>
+        <div class="step-head"><h2>Séance en cours</h2><button type="button" id="cancel" class="link">Annuler</button></div>
+        <ol class="steps" id="steps"></ol>
+        <button type="button" id="next" class="primary">Lancer la main gauche</button>
+        <button type="button" id="stop" class="ghost" hidden>Arrêter et analyser</button>
+        <button type="button" id="redo" class="link redo" hidden>Refaire la main droite</button>
+        <p class="kbd muted">Raccourci : barre d'espace</p>
+      </div>
+
+      <div class="card" id="result" hidden>
+        <div class="label" id="resTitle">Séance</div>
+        <div class="gauge-box"><canvas id="gauge"></canvas></div>
+        <div class="hand-tiles">
+          <div class="hand-tile" id="tile-right">
+            <div class="ht-label"><span class="hand-dot right"></span>Main droite</div>
+            <div class="ht-score"><span class="v">–</span><small>/10</small></div>
+            <div class="ht-zone">–</div>
+            <div class="ht-delta"></div>
+          </div>
+          <div class="hand-tile" id="tile-left">
+            <div class="ht-label"><span class="hand-dot left"></span>Main gauche</div>
+            <div class="ht-score"><span class="v">–</span><small>/10</small></div>
+            <div class="ht-zone">–</div>
+            <div class="ht-delta"></div>
+          </div>
+        </div>
+        <div id="asym" class="asym" hidden></div>
+        <div id="factorsBox" class="factors-box" hidden>
+          <div class="label">Ce qui pèse sur la note</div>
+          <div id="factors"></div>
+        </div>
+        <table class="mtable">
+          <thead><tr><th></th><th>Droite</th><th>Gauche</th></tr></thead>
+          <tbody id="mbody"></tbody>
+        </table>
+        <div class="bars-box">
+          <div class="label">Amplitude de chaque tapotement</div>
+          <div class="bars-row"><span class="bl right">D</span><canvas id="bars-right"></canvas></div>
+          <div class="bars-row"><span class="bl left">G</span><canvas id="bars-left"></canvas></div>
+        </div>
+        <ul id="warnings" class="warnings"></ul>
+        <p class="fine">Note sur 10 par main : 10 = geste normal, 0 = geste très ralenti. Recalée sur les notes des
+          neurologues (MDS-UPDRS 3.4, une note par main) des vidéos de l'étude de Rochester (2023) : 2,5 points =
+          1 point de leur échelle. Outil de suivi, pas de diagnostic.</p>
+        <button type="button" id="again" class="primary">Nouvelle séance</button>
+      </div>
+
+      <div class="card" id="historyCard">
+        <div class="history-head"><h3>Séances du jour</h3><button type="button" id="clear" class="link">Effacer</button></div>
+        <canvas id="day"></canvas>
+        <table class="history">
+          <thead><tr><th>Heure</th><th>Moment</th><th>Droite</th><th>Gauche</th></tr></thead>
+          <tbody id="historyBody"><tr><td colspan="4" class="muted">Aucune séance pour l'instant</td></tr></tbody>
+        </table>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

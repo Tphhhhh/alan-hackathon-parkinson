@@ -1,0 +1,75 @@
+# Suivi ON/OFF de Parkinson par vidéo de tapotement
+
+Hackathon Alan, 28 novembre 2026. Le patient filme 10 tapotements pouce-index avec sa webcam ou son téléphone ;
+on en tire une note de lenteur des gestes (0 à 4, item 3.4 du MDS-UPDRS) avec le modèle publié par l'université
+de Rochester. Cadrage produit et synthèse des études : [CONTEXTE.md](CONTEXTE.md).
+
+## Lancer la démo live
+
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt   # une seule fois
+.venv/bin/python app/server.py
+```
+
+Puis ouvrir **http://localhost:8000** dans Chrome ou Edge et autoriser la caméra. Depuis WSL, le navigateur Windows
+joint le serveur directement. Au premier lancement, le serveur télécharge MediaPipe JS (15 Mo) et le modèle de main
+(8 Mo) ; ensuite la démo marche hors ligne.
+
+Déroulé d'une **séance** (comme l'item 3.4 du MDS-UPDRS, qui note chaque main séparément) : renseigner le moment,
+l'heure de la dernière prise et le repas, puis **main droite** et **main gauche** à la suite, 10 tapotements chacune.
+Chaque test s'arrête seul au 10e tapotement ; une main ratée se refait sans perdre l'autre. Le résultat montre
+les deux notes sur 10, l'écart avec la séance précédente pour chaque main et l'**asymétrie** (Parkinson commence
+souvent d'un côté : la main la plus touchée est celle qui suit le mieux les fluctuations ON/OFF). La courbe du jour
+trace une ligne par main. Chaque test est ajouté à `data/sessions.jsonl` avec son identifiant de séance, et ses
+repères bruts à `data/raw/` (non versionnés).
+
+## Lire le résultat : une note sur 10
+
+Le modèle de Rochester sort un indice de 0 à 4 qui tasse l'échelle : les vidéos notées 0, 1, 2, 3 et 4 par les
+neurologues y obtiennent en médiane 0,73 / 1,11 / 1,60 / 2,08 / 2,86. On le recale sur ces repères (interpolation
+linéaire) puis on l'affiche **sur 10, où 10 = geste normal** : chaque repère tombe sur 10 / 7,5 / 5 / 2,5 / 0,
+et 2,5 points valent 1 point de l'échelle des neurologues.
+
+| Note sur 10 | ≥ 8,75 | 6,25 – 8,75 | 3,75 – 6,25 | 1,25 – 3,75 | < 1,25 |
+|---|---|---|---|---|---|
+| Verdict | Normal (vert) | Minime (vert clair) | Léger (jaune) | Modéré (orange) | Sévère (rouge) |
+
+Le recalage garde l'ordre des tests mais colle un peu moins à la note des neurologues vidéo par vidéo (écart moyen
+0,72 point contre 0,60 pour l'indice brut ; note exacte 44 % contre 51 %, sachant que deux neurologues experts ne
+sont d'accord que dans 51 % des cas). L'indice brut reste enregistré et affiché en petit.
+
+La page montre la note en grand, une jauge de « ralenti » à « normal », l'écart avec le test précédent de la même
+main (en points sur 10) et la courbe des tests du jour (en haut = mieux).
+
+**Le test se fait le plus vite possible.** Dans l'étude, les personnes sans symptôme tapotent environ 4 fois par
+seconde sans s'arrêter, et 98 % des vidéos (patients compris) dépassent 2 par seconde. Tapoter « assez vite » à
+1,5 par seconde avec des pauses donne une note de 3 à 4 sur 10, même sans Parkinson. Pendant le test, la page affiche
+le rythme en direct (vert à partir de 3 par seconde) ; le résultat liste ce qui pèse sur la note (pauses, doigts
+lents, ouverture réduite, ouverture qui diminue), comparé au geste des sujets notés 0.
+
+Pour imiter un état OFF en démo : petits tapotements (10-15°), de plus en plus petits, à 2-3 par seconde avec
+une hésitation. Un geste lent mais ample n'est pas « mauvais » pour le modèle, et un rythme très lent sort de
+ses données.
+
+## Comment ça marche
+
+```
+navigateur                                   serveur (app/server.py)
+webcam 30 img/s ─► MediaPipe Hand Landmarker ─► repères de chaque image ─► model/capture.py : main, angle, 30 img/s
+(app/static/app.js)  affichage + compteur en direct                       model/score.py : mesures Rochester + LightGBM
+                                                                          ─► note 0-4, mesures, amplitude par tapotement
+```
+
+Le navigateur ne calcule rien de définitif : le serveur refait tout le calcul avec le code de Rochester
+([model/README.md](model/README.md)), le même que pour une vidéo enregistrée :
+
+```bash
+.venv/bin/python model/score.py ma_video.mp4 --hand right
+```
+
+## Vérifier
+
+```bash
+.venv/bin/python -m pytest -q                  # chaîne complète sur signaux synthétiques, API comprise
+.venv/bin/python model/score.py --selftest
+```

@@ -1,0 +1,31 @@
+# Testé avec Python 3.12 sous WSL (Ubuntu 24.04).
+# Installer : python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+# Suivi de la main (installe aussi opencv-contrib-python : ne PAS ajouter opencv-python)
+mediapipe==1.2.3
+
+# Démo live (app/server.py)
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+
+# Mesures de Rochester + modèle de sévérité
+numpy==2.5.5
+scipy==1.18.1
+pandas==3.1.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+joblib==1.6.0
+statsmodels==0.15.0
+# Importés par rochester/feature_extraction.py, même s'ils ne servent pas au calcul des mesures
+smogn==0.1.2
+seaborn==0.13.2
+matplotlib==3.11.2
+
+# Tests : pytest + httpx (client de test FastAPI)
+pytest==9.2.0
+httpx==0.29.0
+
+# Seulement pour régénérer le modèle (model/train.py) : sélection des mesures par BoostRFE.
+# hyperopt 0.2.5, tiré par shap-hypetune, a besoin de pkg_resources, retiré des setuptools récents.
+shap-hypetune==0.2.7
+setuptools<81

@@ -1,0 +1,153 @@
+"""Tests de la chaîne de note : signaux synthétiques, sans webcam ni vidéo.
+
+    .venv/bin/python -m pytest -q
+"""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "model"))
+sys.path.insert(0, str(ROOT / "app"))
+
+import capture  # noqa: E402
+import score  # noqa: E402
+
+W, H = 1280, 720
+
+
+def live_frames(freq, amp_start, amp_end, taps=10, fps=30.0, jitter_ms=6.0, label="Right", seed=0):
+    """Imite ce qu'envoie le navigateur : repères MediaPipe d'une main qui tapote, à cadence irrégulière."""
+    rng = np.random.default_rng(seed)
+    data = score.synthetic(freq=freq, amp_start=amp_start, amp_end=amp_end, taps=taps, fps=fps, seed=seed)
+    frames, stamps, t = [], [], 1000.0
+    wrist, cmc = np.array([640.0, 520.0]), np.array([600.0, 490.0])
+    base = math.radians(-115)  # direction du pouce, vers le haut à gauche (y vers le bas)
+    for a in data["D_raw"]:
+        t += 1000 / fps + rng.normal(0, jitter_ms)
+        stamps.append(t)
+        if a == capture.NOT_FOUND:
+            frames.append({"t": t, "hands": []})
+            continue
+        thumb = wrist + 190 * np.array([math.cos(base), math.sin(base)])
+        index = wrist + 230 * np.array([math.cos(base + math.radians(a)), math.sin(base + math.radians(a))])
+        pts = [[0.0, 0.0] for _ in range(21)]
+        for i, p in ((0, wrist), (1, cmc), (4, thumb), (8, index), (9, wrist + [0, -150])):
+            pts[i] = [p[0] / W, p[1] / H]
+        frames.append({"t": t, "hands": [{"label": label, "score": 0.98, "points": pts}]})
+    return frames
+
+
+def test_target_label_suit_la_convention_mediapipe_tasks():
+    assert capture.target_label("left") == "Left"
+    assert capture.target_label("right") == "Right"
+    assert capture.target_label("left", mirrored=True) == "Right"
+
+
+def test_angle_calcule_comme_rochester():
+    pts = [[0.0, 0.0] for _ in range(21)]
+    pts[0], pts[1], pts[4], pts[8] = [0.5, 0.5], [0.45, 0.48], [0.5, 0.3], [0.7, 0.5]
+    angle, (wx, wy) = capture.angle_and_wrist(pts, 1000, 1000)
+    assert angle == pytest.approx(90.0, abs=0.01)
+    assert wx > 0 and wy > 0
+
+
+def test_notes_croissantes_sur_signaux_synthetiques():
+    sains = score.score_series(score.synthetic(freq=3.5, amp_start=55, amp_end=55))
+    lents = score.score_series(score.synthetic(freq=1.5, amp_start=40, amp_end=15, jitter=0.15))
+    assert sains["ok"] and lents["ok"]
+    assert sains["severity"] < 1 < lents["severity"]
+    assert len(lents["taps"]) >= 9
+
+
+def test_zones_de_lecture():
+    bundle = score.load_model()
+    th = score.zone_thresholds(bundle)
+    assert len(th) == 4 and th == sorted(th)
+    assert score.zone_of(0.0, th) == 0 and score.zone_of(3.3, th) == 4
+    sains = score.score_series(score.synthetic(freq=3.5, amp_start=55, amp_end=55))
+    lents = score.score_series(score.synthetic(freq=1.5, amp_start=40, amp_end=15, jitter=0.15))
+    assert sains["zone_label"] == "Normal"
+    assert lents["zone"] >= 3  # ~2,4 ressemble surtout aux vidéos notées 3 : « Modéré », pas « 2 · léger »
+
+
+def test_note_sur_10_coherente_avec_le_verdict():
+    bundle = score.load_model()
+    med = [bundle["cv_by_rating"][k]["median"] for k in range(5)]
+    # chaque note médiane des neurologues tombe pile sur 10 / 7,5 / 5 / 2,5 / 0
+    assert [score.score10(score.equivalent(m, bundle)) for m in med] == [10.0, 7.5, 5.0, 2.5, 0.0]
+    for raw in np.linspace(0, 3.5, 36):
+        s10 = score.score10(score.equivalent(raw, bundle))
+        z = score.zone_of(raw, score.zone_thresholds(bundle))
+        bornes = [8.75, 6.25, 3.75, 1.25, 0]                       # mêmes bornes que la page
+        z10 = next((k for k in range(4) if s10 >= bornes[k]), 4)
+        assert abs(z10 - z) <= 1 and (z10 == z or abs(s10 - bornes[min(z, z10)]) < 0.1), (raw, s10, z, z10)
+
+
+def test_reechantillonnage_live_a_30_images_par_seconde():
+    frames = live_frames(freq=3.0, amp_start=50, amp_end=50)
+    hands = [[(h["label"], h["score"], [tuple(p) for p in h["points"]]) for h in f["hands"]] for f in frames]
+    data = capture.rochester_input_from_live(hands, [f["t"] for f in frames], W, H, "right")
+    assert data["duration"] == pytest.approx(data["num_frames"] / 30.0)
+    assert 28 <= data["source_fps"] <= 32
+    valid = data["D_raw"][data["D_raw"] != capture.NOT_FOUND]
+    assert valid.max() == pytest.approx(52, abs=3)
+
+
+def test_attente_avant_le_premier_tapotement_ne_compte_pas_comme_un_arret():
+    def with_idle(idle_s):
+        frames = live_frames(freq=3.5, amp_start=50, amp_end=48)
+        # main déjà visible et immobile (doigts fermés) avant de commencer, comme en direct
+        first = next(i for i, f in enumerate(frames) if f["hands"])
+        idle = []
+        for k in range(int(idle_s * 30)):
+            f = {"t": frames[0]["t"] - (int(idle_s * 30) - k) * 33.3, "hands": frames[first]["hands"]}
+            idle.append(f)
+        frames = idle + frames
+        hands = [[(h["label"], h["score"], [tuple(p) for p in h["points"]]) for h in f["hands"]] for f in frames]
+        data = capture.rochester_input_from_live(hands, [f["t"] for f in frames], W, H, "right")
+        return data, score.score_series(data)
+
+    data, res = with_idle(3.0)
+    assert data["cropped_s"][0] >= 2.5
+    assert res["ok"] and res["readable"]["maxFreezeDuration_denoised"] < 1.0
+    assert res["score10"] >= with_idle(0.0)[1]["score10"] - 1.0
+
+
+def test_api_score_bout_en_bout(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)  # sans « with » : pas de téléchargement au démarrage
+
+    body = {"session_id": "s123", "hand": "right", "width": W, "height": H,
+            "frames": live_frames(freq=3.0, amp_start=50, amp_end=48),
+            "context": {"moment": "pic_on", "last_dose": "08:00", "meal_last_hour": False}}
+    r = client.post("/api/score", json=body)
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["ok"], res
+    assert 0 <= res["severity"] <= 4
+    assert res["readable"]["num_peaks_denoised"] >= 9
+    assert "features" not in res
+
+    # mauvaise main demandée : aucune image retenue, test refusé proprement
+    body["hand"] = "left"
+    res = client.post("/api/score", json=body).json()
+    assert res["ok"] is False and "main visible" in res["error"]
+
+    # l'app web (Vite, autre port de localhost) peut appeler l'API ; un site extérieur, non
+    pre = {"Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST"}
+    assert client.options("/api/score", headers=pre).headers.get("access-control-allow-origin") == "http://localhost:5173"
+    pre["Origin"] = "https://exemple.com"
+    assert "access-control-allow-origin" not in client.options("/api/score", headers=pre).headers
+
+    saved = client.get("/api/sessions").json()
+    assert len(saved) == 2 and saved[0]["context"]["moment"] == "pic_on"
+    assert {s["session_id"] for s in saved} == {"s123"} and {s["hand"] for s in saved} == {"right", "left"}
+    assert saved[0]["score10"] is not None and saved[0]["factors"] is not None
