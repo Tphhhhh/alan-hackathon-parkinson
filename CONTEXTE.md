@@ -85,7 +85,8 @@ L'écart entre les deux scores mesure la réponse à la dose ; on le compare sem
 ### À chaque vidéo, l'app enregistre
 
 - l'heure de la dernière prise ;
-- s'il y a eu un repas dans l'heure précédente (oui/non).
+- s'il y a eu un repas dans l'heure précédente (oui/non) ;
+- le moment de la séance dans la journée (au réveil avant la prise, au pic d'effet, en fin de dose, au second pic, à la demande) et le délai en minutes depuis la prise : la démo les saisit pour relier chaque score à la prise, comme le recommande l'étude de Rochester (comparer des mesures prises au même délai après la dernière dose).
 
 ### Quand lancer une phase intensive
 
