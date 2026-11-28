@@ -452,3 +452,25 @@ def test_explain_signale_rythme_lent_et_baisse_d_ouverture():
     assert lent["factors"][0].startswith("Doigts lents")  # écart relatif plus grand que le rythme
     sain = score.score_series(score.synthetic(freq=3.5, amp_start=55, amp_end=55))
     assert sain["factors"] == []  # geste de référence : aucun facteur à signaler
+
+
+def test_api_sessions_ignore_une_ligne_json_corrompue_et_404_liste_les_connues(tmp_path, monkeypatch):
+    """Une écriture interrompue laisse parfois une ligne JSON illisible : elle est ignorée, pas de 500 ;
+    le 404 de /api/sessions/{id} dit quelles séances sont connues pour déboguer."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    path = tmp_path / "sessions.jsonl"
+    monkeypatch.setattr(server, "SESSIONS", path)
+    client = TestClient(server.app)
+    body = {"session_id": "s10", "hand": "right", "width": W, "height": H,
+            "frames": live_frames(freq=3.0, amp_start=50, amp_end=48), "context": {}}
+    assert client.post("/api/score", json=body).json()["ok"]
+    with path.open("a", encoding="utf-8") as f:
+        f.write('{"session_id": "tronquee", "hand": "r')  # ligne coupée en pleine écriture
+    rows = client.get("/api/sessions").json()
+    assert len(rows) == 1 and rows[0]["session_id"] == "s10"          # la ligne corrompue est sautée
+    r = client.get("/api/sessions/inconnue")
+    assert r.status_code == 404 and "s10" in r.text and "inconnue" in r.text
+    assert client.post("/api/explain", json={"session_id": "inconnue"}).status_code == 404
