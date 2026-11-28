@@ -11,6 +11,7 @@ import { ajouterJours, cleJour, debutJour, fmtDate, fmtDateCourte, fmtDateLongue
 import { age, EnteteSoignant, fr1, PastillePhase } from './commun'
 import { GraphiqueJournee, LegendeJournee } from './Graphiques'
 import { EvolutionPatient } from './Evolution'
+import { DernierTest } from './DernierTest'
 
 export function FichePatient() {
   const { id } = useParams()
@@ -74,6 +75,8 @@ function Fiche({ patient }: { patient: Patient }) {
             <button className="btn" onClick={() => setModale('rdv')}>Rendez-vous</button>
           </div>
         </div>
+
+        <DernierTest patient={patient} />
 
         <div className="grille-2">
           <div className="carte">

@@ -15,7 +15,7 @@ import type { Pose } from '../../components/Mascotte'
 import { notificationsSupportees, useRappels } from './useRappels'
 import { MaJournee } from './MaJournee'
 import { AccueilMobile } from './AccueilMobile'
-import { usePetitEcran } from '../../lib/ecran'
+import { TELEPHONE_LEGER, usePetitEcran } from '../../lib/ecran'
 
 export function EspacePatient() {
   const e = useEtat()
@@ -70,11 +70,14 @@ function Accueil({ patient }: { patient: Patient }) {
   const e = useEtat()
   const now = useMaintenant()
   const navigate = useNavigate()
-  const { rappel, fermer } = useRappels(patient)
+  const rappels = useRappels(patient)
   const [confirmation, setConfirmation] = useState<{ id: string; heure: Date } | null>(null)
   const [signaler, setSignaler] = useState(false)
   const [voirTraitement, setVoirTraitement] = useState(false)
   const petitEcran = usePetitEcran()
+  // Téléphone, version allégée : pas de rappel en surimpression, la carte de l'accueil dit déjà quoi faire.
+  const rappel = petitEcran && TELEPHONE_LEGER ? null : rappels.rappel
+  const fermer = rappels.fermer
   // Notifications : l'autorisation est demandée au premier clic sur la page (le navigateur exige un clic du patient).
   useEffect(() => {
     if (!notificationsSupportees() || Notification.permission !== 'default') return

@@ -2,7 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { DemoBarre } from './components/DemoBarre'
 import { Declencheurs } from './components/Declencheurs'
 import { Accueil } from './pages/Accueil'
-import { ApercuMobile } from './pages/ApercuMobile'
+import { Demo } from './pages/Demo'
 import { EspacePatient } from './pages/patient/EspacePatient'
 import { TestVideo } from './pages/patient/TestVideo'
 import { ListePatients } from './pages/soignant/ListePatients'
@@ -18,7 +18,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Accueil />} />
         <Route path="/patient" element={<EspacePatient />} />
-        <Route path="/apercu-telephone" element={<ApercuMobile />} />
+        <Route path="/demo" element={<Demo />} />
+        <Route path="/apercu-telephone" element={<Demo />} />
         <Route path="/patient/test" element={<TestVideo />} />
         <Route path="/soignant" element={<ListePatients />} />
         <Route path="/soignant/nouveau" element={<NouveauPatient />} />

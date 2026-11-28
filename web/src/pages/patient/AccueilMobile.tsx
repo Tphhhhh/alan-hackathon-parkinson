@@ -20,6 +20,7 @@ import {
   IconeAlerte, IconeCalendrier, IconeCamera, IconeCoche, IconeMaison, IconePersonne, IconePilule,
 } from '../../components/Icones'
 import { Calendrier } from './MaJournee'
+import { TELEPHONE_LEGER } from '../../lib/ecran'
 
 interface Props {
   patient: Patient
@@ -56,17 +57,25 @@ export function AccueilMobile(props: Props) {
       {/* Ce qu'il faut faire maintenant, avec la grenouille. */}
       <CarteAction {...props} />
 
-      {/* Accès rapides. */}
-      <div className="m-tuiles">
+      {/* Accès rapides (version allégée : seulement « Je me sens bloqué(e) »). */}
+      <div className={`m-tuiles ${TELEPHONE_LEGER ? 'une' : ''}`}>
         <button className="m-tuile" onClick={() => navigate('/patient/test?moment=demande')}>
           <span className="m-tuile-icone rouge"><IconeCamera taille={26} /></span>
           Je me sens bloqué(e)
         </button>
-        <button className="m-tuile" onClick={onSignaler}>
-          <span className="m-tuile-icone orange"><IconeAlerte taille={26} /></span>
-          Signaler une chute
-        </button>
+        {!TELEPHONE_LEGER && (
+          <button className="m-tuile" onClick={onSignaler}>
+            <span className="m-tuile-icone orange"><IconeAlerte taille={26} /></span>
+            Signaler une chute
+          </button>
+        )}
       </div>
+
+      {TELEPHONE_LEGER && (<>
+        <h2 className="m-titre-section">À suivre aujourd'hui</h2>
+        <ListeJour patient={patient} now={now} jour={debutJour(now)} onConfirmer={props.onConfirmer} limite={3} />
+      </>)}
+      {!TELEPHONE_LEGER && (<>
 
       {/* Ma journée : pastilles de jours puis liste. */}
       <h2 className="m-titre-section">Ma journée</h2>
@@ -95,6 +104,7 @@ export function AccueilMobile(props: Props) {
         <button onClick={onTraitement}><IconePilule taille={24} /> Traitement</button>
         <button className={compte ? 'actif' : ''} onClick={() => { setCompte(true); window.scrollTo({ top: 0 }) }}><IconePersonne /> Compte</button>
       </nav>
+      </>)}
 
       {compte && <MonCompte patient={patient} now={now} j={j} onFermer={() => setCompte(false)} />}
 
@@ -180,11 +190,21 @@ const TITRE_VIDEO: Record<string, string> = {
 }
 const ordinal = (n: number) => (n === 1 ? '1re' : `${n}e`)
 
-function ListeJour({ patient, now, jour, onConfirmer }: { patient: Patient; now: Date; jour: Date; onConfirmer: (p: PrisePrevue) => void }) {
+function ListeJour({ patient, now, jour, onConfirmer, limite }: {
+  patient: Patient; now: Date; jour: Date; onConfirmer: (p: PrisePrevue) => void
+  /** Version allégée : seulement les N prochaines étapes (ni faites ni manquées), sans titres de prise. */
+  limite?: number
+}) {
   const e = useEtat()
   const lignes = recapJour(e, patient, jour, now)
   const aujourdhui = periode(jour, now) === 'aujourdhui'
   const horaires = [...patient.horaires].sort()
+  if (limite !== undefined) {
+    const prochaines = lignes.filter((l) => l.etat !== 'fait' && l.etat !== 'manque')
+      .sort((a, b) => a.groupe - b.groupe || a.ordre - b.ordre || a.tri - b.tri).slice(0, limite)
+    if (!prochaines.length) return <p className="m-vide">Tout est fait pour aujourd'hui.</p>
+    return <div className="m-liste">{prochaines.map((l) => <Ligne key={l.id} l={l} aujourdhui={aujourdhui} onConfirmer={onConfirmer} />)}</div>
+  }
   if (!lignes.length) return <p className="m-vide">Rien de prévu ce jour-là.</p>
   return (
     <div className="m-liste">

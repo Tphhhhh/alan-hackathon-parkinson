@@ -15,3 +15,10 @@ export function usePetitEcran(): boolean {
   }, [])
   return petit
 }
+
+/**
+ * Version allégée de l'accueil téléphone, pour une démo courte : une seule chose à faire (la carte avec la grenouille),
+ * « Je me sens bloqué(e) », les 3 prochaines étapes du jour. Sans onglets de jours, barre du bas ni rappel en surimpression.
+ * false : version complète (calendrier, traitement, compte, signaler une chute).
+ */
+export const TELEPHONE_LEGER = true

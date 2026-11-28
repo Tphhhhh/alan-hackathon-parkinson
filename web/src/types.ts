@@ -83,6 +83,8 @@ export interface Mesure {
   confiance: number
   mouvementsInvolontaires: boolean
   details: Record<string, number>
+  /** Score de chaque main (même échelle 0-4), quand le modèle le donne. */
+  parMain?: Partial<Record<'droite' | 'gauche', number>>
   source: 'modele' | 'simule'
   /**
    * Écart avec la fenêtre prévue par le protocole, en minutes : négatif si filmée trop tôt, positif si trop tard,

@@ -159,7 +159,7 @@ export function TestVideo() {
       ajouterMesure({
         id: uid(), patientId: patient.id, heure: now.toISOString(), moment, minutesDepuisPrise: minutes, repas,
         score: Math.round(r.score * 10) / 10, confiance: r.confiance, mouvementsInvolontaires: r.mouvementsInvolontaires,
-        details: r.details, source: MODELE_REEL ? 'modele' : 'simule',
+        details: r.details, parMain: r.parMain, source: MODELE_REEL ? 'modele' : 'simule',
         ecartPrevuMin: ecartHeurePrevue(lireEtat(), patient, moment, now),
       })
       setEtape({ type: 'fini' })

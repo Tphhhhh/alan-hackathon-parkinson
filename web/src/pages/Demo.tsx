@@ -1,0 +1,77 @@
+// Page de démo (pitch de 2 min) : l'espace patient dans un grand téléphone, et l'espace médecin sur la même page.
+// Un bouton bascule de l'un à l'autre. Les deux vues restent chargées (cadres) : basculer ne coupe ni le test en
+// cours ni la page du médecin, et un test fini côté patient apparaît tout de suite côté médecin (données partagées).
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { PATIENTE_DEMO, useEtat } from '../lib/store'
+
+// Écran d'un petit iPhone (375 × 700) + bordure de 14 px de chaque côté. Plus court qu'un 390 × 844 : sur un écran
+// d'ordinateur de 720 px de haut, le téléphone est moins réduit et le texte reste lisible pour le jury.
+const ECRAN = { largeur: 375, hauteur: 700 }
+const BORD = 14
+const CADRE = { largeur: ECRAN.largeur + 2 * BORD, hauteur: ECRAN.hauteur + 2 * BORD }
+
+type Vue = 'patient' | 'medecin'
+
+/** Échelle du téléphone : il prend toute la hauteur disponible, sans se déformer. */
+function useEchelle(zone: RefObject<HTMLDivElement | null>) {
+  const [echelle, setEchelle] = useState(1)
+  useLayoutEffect(() => {
+    const el = zone.current
+    if (!el) return
+    const maj = () => {
+      const r = el.getBoundingClientRect()
+      if (r.height === 0 || r.width === 0) return // vue cachée
+      setEchelle(Math.min(1.4, (r.height - 24) / CADRE.hauteur, (r.width - 24) / CADRE.largeur))
+    }
+    maj()
+    const obs = new ResizeObserver(maj)
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [zone])
+  return echelle
+}
+
+export function Demo() {
+  const [vue, setVue] = useState<Vue>('patient')
+  const zone = useRef<HTMLDivElement>(null)
+  const echelle = useEchelle(zone)
+
+  // Pastille « nouveau score » sur le bouton médecin quand un test se termine côté patient.
+  const e = useEtat()
+  const nbTests = e.mesures.filter((m) => m.patientId === PATIENTE_DEMO).length
+  const [vus, setVus] = useState(nbTests)
+  const nouveau = vue === 'patient' && nbTests > vus
+  useEffect(() => { if (vue === 'medecin') setVus(nbTests) }, [vue, nbTests])
+
+  return (
+    <div className="demo">
+      <header className="demo-haut">
+        <span className="marque demo-marque">Rainette</span>
+        <div className="demo-bascule" role="tablist" aria-label="Choisir la vue">
+          <button role="tab" aria-selected={vue === 'patient'} className={vue === 'patient' ? 'actif' : ''} onClick={() => setVue('patient')}>
+            Côté patient
+          </button>
+          <button role="tab" aria-selected={vue === 'medecin'} className={vue === 'medecin' ? 'actif' : ''} onClick={() => setVue('medecin')}>
+            Côté médecin
+            {nouveau && <span className="demo-nouveau">nouveau score</span>}
+          </button>
+        </div>
+        <span className="demo-marque-espace" />
+      </header>
+
+      <div className="demo-scene">
+        <div ref={zone} className="demo-patient" hidden={vue !== 'patient'}>
+          <div style={{ width: CADRE.largeur * echelle, height: CADRE.hauteur * echelle }}>
+            <div className="demo-telephone" style={{ width: ECRAN.largeur, height: ECRAN.hauteur, borderWidth: BORD, transform: `scale(${echelle})` }}>
+              <div className="demo-encoche" aria-hidden="true" />
+              <iframe src="/patient" title="Espace patient sur téléphone" allow="camera; microphone; fullscreen" />
+            </div>
+          </div>
+        </div>
+        <iframe className="demo-medecin" hidden={vue !== 'medecin'} src={`/soignant/patient/${PATIENTE_DEMO}`} title="Espace médecin" />
+      </div>
+    </div>
+  )
+}

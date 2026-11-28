@@ -444,6 +444,8 @@ body.sans-defilement .p-page { flex: 1; min-height: 0; display: flex; flex-direc
 
 /* Tuiles d'accès rapide */
 .m-tuiles { margin-top: 14px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.m-tuiles.une { grid-template-columns: 1fr; }
+.m-tuiles.une .m-tuile { min-height: 60px; }
 .m-tuile { min-height: 76px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #f1ebe4; border-radius: 20px; background: #fff; box-shadow: 0 4px 14px rgba(30, 45, 34, 0.06); text-align: left; font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--encre); cursor: pointer; }
 .m-tuile:active { transform: scale(0.98); }
 .m-tuile-icone { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-clair); color: var(--accent); }
