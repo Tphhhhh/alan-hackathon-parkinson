@@ -74,7 +74,7 @@ def explain(rows, previous):
     url = os.environ.get("HACKATHON_AI_BASE_URL", "").strip().rstrip("/")
     key = os.environ.get("HACKATHON_AI_KEY", "").strip().strip("\"'")
     if url and key:
-        model = os.environ.get("HACKATHON_AI_MODEL", "claude-sonnet")
+        model = os.environ.get("HACKATHON_AI_MODEL", "").strip() or "claude-sonnet"  # var vide/espaces -> défaut
         try:
             return {"text": _claude(url, key, model, data), "source": "claude", "model": model}
         except Exception as exc:  # passerelle injoignable, clé refusée… : la démo continue avec le texte modèle
