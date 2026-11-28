@@ -618,3 +618,22 @@ def test_api_sessions_summary_et_delete_d_une_seule_seance(tmp_path, monkeypatch
     assert "tronquee" in path.read_text(encoding="utf-8")
     r = client.delete("/api/sessions/s1")
     assert r.status_code == 404 and "s2" in r.text and "s1" in r.text
+
+
+def test_api_config_expose_les_limites_reelles_du_schema_pydantic():
+    """GET /api/config : la page lit les bornes réelles de validation (schéma Pydantic, source unique) +
+    les moments connus d'explain — pas de valeurs recopiées en dur qui dériveraient."""
+    from fastapi.testclient import TestClient
+
+    import explain
+    import server
+
+    c = TestClient(server.app).get("/api/config").json()
+    assert c["moments"] == dict(explain.MOMENTS) and len(c["moments"]) == 5
+    assert c["last_dose_format"] == "HH:MM"
+    schema = server.ScoreRequest.model_json_schema()["properties"]
+    assert c["frames_min"] == schema["frames"].get("minItems") == 30
+    assert c["frames_max"] == schema["frames"].get("maxItems") == 20000
+    assert c["largeur_max_px"] == schema["width"].get("maximum") == 16384
+    assert c["hauteur_max_px"] == schema["height"].get("maximum") == 16384
+    assert c["mains_max_par_image"] == server.Frame.model_json_schema()["properties"]["hands"].get("maxItems") == 2
