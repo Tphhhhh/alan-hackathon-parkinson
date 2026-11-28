@@ -1,0 +1,264 @@
+/* Espace patient et test vidéo.
+   Public âgé : texte de 20 px minimum pour le contenu, gros boutons, contrastes forts, peu d'éléments. */
+
+.p-page {
+  min-height: calc(100vh - 36px); /* 36 px : barre noire de démo */
+  background: var(--fond);
+  font-size: 20px;
+  color: var(--encre);
+}
+.p-col { max-width: 680px; margin: 0 auto; padding: 0 20px 56px; }
+
+/* ---------- Haut de page : dégradé, puce, grenouille, bulle ---------- */
+.p-hero {
+  background: radial-gradient(120% 90% at 50% 0%, #dcefc0 0%, #eaf3d6 45%, var(--fond) 100%);
+  padding: 14px 20px 4px;
+  text-align: center;
+}
+.p-puces { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.p-puce {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255, 255, 255, 0.7); border-radius: 999px; padding: 6px 16px;
+  font-size: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #3d4b40;
+}
+.p-puce.renforce { background: #fff3e4; color: var(--orange); }
+/* Accueil patient : marque, bonjour et pastilles à gauche, bulle + grenouille à droite, alignés sur « Ma journée ». */
+.p-hero.p-hero-ligne {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: nowrap;
+  padding: 10px 30px 0;
+}
+.p-hero-ligne .p-puces { min-width: 0; }
+.p-hero-ligne .p-scene { flex: none; max-width: 55%; }
+.p-hero-ligne .p-bulle { max-width: 380px; }
+.p-hero-ligne .p-puces { flex-direction: column; align-items: flex-start; }
+.p-hero-ligne .p-scene { margin-left: auto; }
+.p-marque { font-size: 34px; line-height: 1; margin: 0 4px 6px; }
+.p-scene { display: flex; align-items: flex-end; justify-content: center; gap: 4px; margin-top: 6px; min-height: 130px; }
+.p-scene img { filter: drop-shadow(0 10px 18px rgba(60, 90, 30, 0.18)); }
+.p-bulle {
+  position: relative; max-width: 400px; text-align: left;
+  background: #fff; border-radius: 22px; padding: 14px 20px; margin-bottom: 30px;
+  box-shadow: var(--ombre); font-size: 21px; line-height: 1.4;
+}
+.p-bulle::after {
+  content: ''; position: absolute; right: -10px; bottom: 26px;
+  border-width: 10px 0 10px 14px; border-style: solid; border-color: transparent transparent transparent #fff;
+}
+.p-bulle strong { color: var(--accent-fonce); }
+.p-bulle .p-lien { font-size: 18px; margin-top: 8px; display: inline-block; }
+
+.p-titre { font-size: 44px; font-weight: 400; letter-spacing: -0.02em; text-align: center; margin: 18px 0 6px; }
+.p-date { text-align: center; color: var(--encre-douce); font-size: 19px; text-transform: capitalize; }
+
+/* ---------- Cartes ---------- */
+.p-pile { display: flex; flex-direction: column; gap: 18px; margin-top: 26px; }
+.p-carte { background: var(--surface); border-radius: 28px; padding: 24px 26px; box-shadow: var(--ombre); }
+.p-section { font-size: 16px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--encre-douce); margin: 10px 4px -4px; }
+
+.p-bouton-prise {
+  width: 100%; border: 0; border-radius: 24px; padding: 24px;
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  background: var(--accent); color: #fff; font-size: 27px; font-weight: 700;
+  box-shadow: 0 8px 22px rgba(47, 107, 42, 0.32);
+}
+.p-bouton-prise:hover { background: var(--accent-fonce); }
+.p-bouton-prise:focus-visible, .p-btn:focus-visible, .p-rond:focus-visible { outline: 4px solid var(--lime); outline-offset: 3px; }
+.p-sous-bouton { text-align: center; color: var(--encre-douce); margin-top: 12px; font-size: 19px; }
+
+/* Une vidéo du jour, sur le modèle des cartes de la référence */
+.p-tache { display: flex; gap: 18px; align-items: center; }
+.p-tache-texte { flex: 1; }
+.p-tache-titre { display: flex; align-items: center; gap: 10px; font-size: 25px; font-weight: 700; color: var(--accent); margin: 0 0 4px; }
+.p-tache-desc { color: #4a554d; font-size: 20px; }
+.p-etiquettes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.p-etiquette { background: #f1eee9; border-radius: 12px; padding: 6px 14px; font-size: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4a554d; }
+.p-etiquette.maintenant { background: var(--lime); color: #24361a; }
+.p-etiquette.fait { background: var(--vert-clair); color: var(--vert); }
+.p-tache.fait .p-tache-titre, .p-tache.manquee .p-tache-titre { color: #7d877f; }
+.p-tache.manquee .p-tache-desc { color: #8b938c; }
+.p-carte.a-faire { box-shadow: 0 0 0 3px var(--lime), var(--ombre); }
+
+/* ---------- Accueil patient : tout tient dans l'écran, sans défilement ---------- */
+/* La page occupe exactement la hauteur de la fenêtre (barre de démo comprise, quelle que soit sa hauteur) :
+   tout tient sans défiler. Si la fenêtre est vraiment trop petite, le contenu garde sa taille et la page défile
+   normalement, au lieu d'être écrasé. */
+body.sans-defilement #root { min-height: 100vh; display: flex; flex-direction: column; }
+body.sans-defilement .demo-barre { flex: none; }
+body.sans-defilement .p-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.p-accueil { flex: 1; display: flex; flex-direction: column; }
+.p-accueil-corps { flex: 1; display: flex; padding: 0 20px 18px; }
+.p-bonjour { font-size: 24px; font-weight: 700; margin: 0 4px 2px; text-align: left; }
+.p-bonjour span { font-weight: 400; color: var(--encre-douce); font-size: 20px; text-transform: lowercase; }
+.p-puces-ligne { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* « Ma journée » : sur toute la largeur, une colonne par prise. */
+.p-journee { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 18px 22px; }
+.p-journee-tete { display: flex; align-items: center; gap: 12px; }
+.p-journee-titre { flex: 1; text-align: center; display: grid; }
+.p-journee-titre strong { font-size: 26px; color: var(--accent); }
+.p-journee-titre span { font-size: 20px; color: var(--encre-douce); }
+.p-fleche { width: 56px; height: 56px; flex: none; border-radius: 50%; border: 2px solid var(--trait); background: #fff; font-size: 36px; line-height: 1; font-weight: 700; color: var(--accent); cursor: pointer; }
+.p-fleche:hover { border-color: var(--accent); }
+.p-journee-vide { flex: 1; display: grid; place-items: center; font-size: 21px; color: var(--encre-douce); }
+/* Tableau : une colonne par prise, une rangée par type (vidéo avant, médicament, vidéo après).
+   Jamais de défilement : les rangées se partagent la hauteur disponible. */
+.p-tableau { flex: 1; display: grid; gap: 12px 16px; align-content: stretch; align-items: stretch; }
+.p-tab-entete { text-align: center; display: grid; padding-bottom: 4px; border-bottom: 3px solid var(--accent-clair); }
+.p-tab-entete strong { font-size: 34px; color: var(--accent); line-height: 1.1; }
+.p-tab-entete span { font-size: 21px; color: var(--encre-douce); }
+.p-tab-rangee { display: flex; align-items: center; gap: 12px; font-size: 23px; font-weight: 700; color: var(--encre); }
+/* Fenêtre étroite : l'icône passe au-dessus du titre de la rangée. */
+@media (max-width: 1100px) {
+  .p-tab-rangee { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 20px; }
+  .p-tab-entete strong { font-size: 26px; }
+  /* Boutons des cases sur une seule ligne : sans l'icône, le texte tient. */
+  .p-case .p-btn { white-space: nowrap; padding: 10px 8px; }
+  .p-case .p-btn svg { display: none; }
+}
+.p-tab-rangee svg { color: var(--accent); flex: none; }
+.p-tab-case { display: grid; gap: 8px; align-content: stretch; }
+
+/* Une case : vidéo (crème, discrète) ou médicament (vert clair, mis en avant). */
+.p-case { display: grid; gap: 12px; padding: 14px 16px; border-radius: 24px; background: #faf6f1; text-align: center; justify-items: center; align-content: center; box-sizing: border-box; }
+.p-case.medicament { background: var(--accent-clair); box-shadow: inset 0 0 0 2px #cfe3bf; }
+.p-case.fait { background: var(--vert-clair); box-shadow: none; }
+.p-case.manque { background: #f4f1ec; box-shadow: none; }
+.p-case.manque .p-case-texte { color: #7d877f; }
+.p-case.maintenant { background: var(--accent-clair); box-shadow: inset 0 0 0 3px var(--lime); }
+.p-case-haut { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 36px; }
+.p-case-texte { font-size: 24px; font-weight: 700; line-height: 1.25; }
+.p-case.a_venir .p-case-texte { font-weight: 400; color: var(--encre-douce); }
+.p-case-coche { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--vert); font-size: 28px; font-weight: 700; }
+.p-case .p-btn { width: 100%; padding: 14px 16px; font-size: 22px; }
+/* Pied de carte : calendrier à gauche, liens à droite. */
+.p-journee-pied { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.p-journee-liens { margin-left: auto; display: flex; gap: 6px 22px; flex-wrap: wrap; }
+.p-journee-liens .p-lien { font-size: 20px; }
+
+.p-modale-cal { width: min(620px, 100%); display: grid; gap: 16px; }
+.p-modale-cal .p-calendrier { box-shadow: none; padding: 0; }
+
+/* Calendrier du mois */
+.p-calendrier { display: grid; gap: 18px; font-size: 20px; }
+.p-cal-grille { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.p-cal-entete { text-align: center; font-size: 18px; font-weight: 700; color: var(--encre-douce); text-transform: uppercase; }
+.p-cal-jour { aspect-ratio: 1; min-height: 56px; border-radius: 16px; border: 2px solid transparent; background: #f4f1ec; font-size: 22px; font-weight: 700; color: var(--encre); cursor: pointer; }
+.p-cal-jour.complet { background: var(--vert-clair); color: var(--vert); }
+.p-cal-jour.incomplet { background: var(--orange-clair); color: var(--orange); }
+.p-cal-jour.prevu { background: #fff; border-color: var(--grenouille); color: var(--accent); }
+.p-cal-jour.aujourdhui { box-shadow: 0 0 0 3px var(--accent); }
+.p-cal-jour.choisi { background: var(--accent); color: #fff; }
+.p-cal-legende { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 18px; color: var(--encre-douce); }
+.p-cal-legende span { display: inline-flex; align-items: center; gap: 8px; }
+.p-cal-pastille { width: 22px; height: 22px; border-radius: 6px; display: inline-block; }
+.p-cal-pastille.complet { background: var(--vert-clair); border: 2px solid var(--vert); }
+.p-cal-pastille.incomplet { background: var(--orange-clair); border: 2px solid var(--orange); }
+.p-cal-pastille.prevu { background: #fff; border: 2px solid var(--grenouille); }
+
+.p-rond {
+  position: relative; flex-shrink: 0; width: 92px; height: 92px; border-radius: 50%;
+  display: grid; place-items: center; border: 0; text-decoration: none;
+  background: #f6f4ef; color: #9aa39c;
+}
+.p-rond::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 4px dotted #e3e0d9; }
+.p-rond.maintenant { background: var(--accent); color: #fff; }
+.p-rond.maintenant::before { border: 5px solid var(--lime); }
+.p-rond.fait { background: var(--vert-clair); color: var(--vert); }
+.p-rond.fait::before { border: 4px solid #bfe0c4; }
+.p-rond small { position: absolute; bottom: -34px; font-size: 16px; font-weight: 700; color: var(--accent-fonce); white-space: nowrap; }
+
+.p-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 2px solid var(--trait); background: #fff; color: var(--encre); border-radius: 18px; padding: 14px 24px; font-size: 21px; font-weight: 700; text-decoration: none; }
+.p-btn:hover { border-color: #cfc7bd; }
+.p-btn.principal { background: var(--accent); border-color: var(--accent); color: #fff; }
+.p-btn.principal:hover { background: var(--accent-fonce); }
+.p-btn.grand { width: 100%; padding: 20px; font-size: 24px; }
+
+/* « Je me sens bloqué(e) » : bouton d'urgence, rouge plein, très visible. */
+.p-bloque {
+  width: 100%; display: flex; align-items: center; gap: 18px; text-align: left; cursor: pointer;
+  border: none; background: var(--rouge); color: #fff; border-radius: 28px; padding: 22px 24px;
+  box-shadow: 0 8px 22px rgba(179, 38, 30, 0.35), inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+}
+.p-bloque:hover { background: #9c1f18; }
+.p-bloque:active { transform: translateY(3px); box-shadow: 0 3px 10px rgba(179, 38, 30, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.18); }
+.p-bloque:focus-visible { outline: 4px solid #ffb4ab; outline-offset: 3px; }
+.p-bloque-icone { flex: none; width: 64px; height: 64px; border-radius: 50%; background: #fff; color: var(--rouge); display: grid; place-items: center; }
+.p-bloque-texte { display: grid; gap: 4px; }
+.p-bloque-texte strong { font-size: 28px; line-height: 1.15; }
+.p-bloque-texte span { font-size: 20px; color: #ffe9e6; }
+
+.p-confirmation { background: #eef7e4; border-radius: 22px; padding: 18px 22px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.p-confirmation p { flex: 1; min-width: 220px; }
+
+.p-liens { display: flex; justify-content: center; gap: 10px 28px; flex-wrap: wrap; margin-top: 30px; }
+.p-lien { background: none; border: 0; padding: 4px; color: var(--accent-fonce); font-size: 19px; text-decoration: underline; text-underline-offset: 4px; }
+.p-traitement p { margin: 4px 0; }
+
+.p-toast {
+  position: fixed; right: 24px; bottom: 24px; z-index: 60; width: 380px;
+  background: #fff; border-radius: 26px; padding: 20px; box-shadow: 0 18px 50px rgba(30, 45, 34, 0.25);
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; border: 3px solid var(--lime);
+}
+.p-toast strong { font-size: 22px; }
+.p-toast .p-actions { grid-column: 1 / -1; display: flex; gap: 10px; margin-top: 8px; }
+
+/* ---------- Connexion ---------- */
+.p-code { width: 100%; font-size: 40px; letter-spacing: 0.3em; text-transform: uppercase; text-align: center; padding: 16px; border: 3px solid var(--trait); border-radius: 20px; background: #fff; }
+.p-code:focus { outline: none; border-color: var(--grenouille); }
+
+/* ---------- Test vidéo ---------- */
+.p-geste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px 0; }
+.p-geste-etape { position: relative; background: #f6f9ef; border-radius: 22px; padding: 18px 10px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: 18px; font-weight: 700; color: #3d4b40; }
+.p-geste-etape img { height: 130px; width: auto; }
+.p-geste-num { position: absolute; left: 12px; top: 10px; width: 32px; height: 32px; border-radius: 50%; background: var(--lime); display: grid; place-items: center; font-size: 17px; color: #24361a; }
+.p-choix { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.p-choix button { border: 3px solid var(--trait); background: #fff; border-radius: 24px; padding: 30px; font-size: 30px; font-weight: 700; color: var(--encre); }
+.p-choix button:hover { border-color: var(--grenouille); background: #f6f9ef; }
+
+.p-camera { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #13201a; border-radius: 28px; overflow: hidden; }
+.p-camera video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+/* Consigne sans fond sombre : l'ombre autour des lettres la garde lisible sur une image claire. */
+.p-camera .bandeau { position: absolute; left: 0; right: 0; top: 0; padding: 18px 22px; color: #fff; font-size: 26px; font-weight: 700; text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 2px 10px rgba(0, 0, 0, 0.8); }
+.p-camera .compte { position: absolute; inset: 0; display: grid; place-items: center; font-size: 160px; font-weight: 700; color: #fff; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.5); }
+.p-camera .progression { position: absolute; left: 0; bottom: 0; height: 12px; background: var(--lime); transition: width 0.2s linear; }
+/* Tracé de la main en direct : même effet miroir que la vidéo, pour que les points tombent sur les doigts. */
+.p-camera .trace-main { position: absolute; inset: 0; width: 100%; height: 100%; transform: scaleX(-1); pointer-events: none; }
+.p-camera .etat-main { position: absolute; left: 18px; bottom: 28px; padding: 10px 18px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 22px; font-weight: 700; }
+.p-camera .etat-main.ok { background: var(--accent); }
+/* Compteur de tapotements pendant l'enregistrement, à la place de la pastille « Main bien vue ». */
+.p-camera .compteur { position: absolute; left: 18px; bottom: 28px; padding: 8px 22px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 30px; font-weight: 700; }
+.p-camera .compteur b { font-size: 44px; }
+/* Nénuphar à pincer : il suit la main, entre le pouce et l'index (position mise à jour par TraceMain). */
+.p-camera .nenuphar { position: absolute; left: 50%; top: 72%; width: 14%; min-width: 96px; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; opacity: 0.85; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.2)); }
+/* En bas à droite, pour ne pas chevaucher la consigne écrite en haut. */
+.p-camera .rec { position: absolute; right: 18px; bottom: 28px; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-weight: 700; font-size: 20px; }
+.p-camera .rec::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: #ff3b30; animation: clignote 1s infinite; }
+/* Geste animé en boucle : la main ouverte et la main fermée s'affichent à tour de rôle. */
+/* Caméra + démonstration côte à côte : à droite pour la main droite, à gauche pour la main gauche. */
+/* 3 colonnes fixes : la caméra reste toujours au centre, seule la démonstration change de côté. */
+.p-camera-zone { display: grid; grid-template-columns: 260px minmax(0, 1fr) 260px; align-items: center; gap: 20px; }
+.p-camera-zone .p-camera { grid-column: 2; grid-row: 1; }
+.p-camera-zone.droite .p-geste-anime { grid-column: 3; grid-row: 1; }
+.p-camera-zone.gauche .p-geste-anime { grid-column: 1; grid-row: 1; }
+.p-geste-anime { position: relative; height: 210px; background: #fff; border-radius: 28px; box-shadow: 0 6px 24px rgba(47, 107, 42, 0.12); }
+.p-geste-anime img { position: absolute; left: 14px; right: 14px; top: 14px; width: calc(100% - 28px); height: calc(100% - 64px); object-fit: contain; }
+.p-geste-anime span { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 20px; font-weight: 700; color: var(--accent); }
+@keyframes clignote { 50% { opacity: 0.2; } }
+.p-centre { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+/* Cartes de fin de test : même taille quel que soit le contenu, contenu centré. */
+.p-etat { padding: 36px; min-height: 470px; justify-content: center; }
+.p-h2 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; }
+.p-etapes-liste { margin: 0; padding-left: 26px; display: grid; gap: 10px; font-size: 21px; }
+
+/* Écrans peu hauts (ordinateur portable) : tout se resserre pour tenir sans défilement. */
+@media (max-height: 820px) {
+  .p-hero.p-hero-ligne .p-scene { min-height: 96px; }
+  .p-hero.p-hero-ligne .p-scene img { height: 96px !important; }
+  .p-hero.p-hero-ligne .p-bulle { margin-bottom: 14px; padding: 10px 16px; }
+  .p-marque { font-size: 28px; }
+  .p-journee { padding: 12px 18px; gap: 10px; }
+  .p-tab-entete strong { font-size: 28px; }
+  .p-case { padding: 8px 12px; gap: 6px; }
+  .p-case .p-btn { padding: 8px 12px; }
+}

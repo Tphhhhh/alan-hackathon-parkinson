@@ -1,0 +1,29 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { DemoBarre } from './components/DemoBarre'
+import { Declencheurs } from './components/Declencheurs'
+import { Accueil } from './pages/Accueil'
+import { EspacePatient } from './pages/patient/EspacePatient'
+import { TestVideo } from './pages/patient/TestVideo'
+import { ListePatients } from './pages/soignant/ListePatients'
+import { NouveauPatient } from './pages/soignant/NouveauPatient'
+import { FichePatient } from './pages/soignant/FichePatient'
+import { Rapport } from './pages/soignant/Rapport'
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <DemoBarre />
+      <Declencheurs />
+      <Routes>
+        <Route path="/" element={<Accueil />} />
+        <Route path="/patient" element={<EspacePatient />} />
+        <Route path="/patient/test" element={<TestVideo />} />
+        <Route path="/soignant" element={<ListePatients />} />
+        <Route path="/soignant/nouveau" element={<NouveauPatient />} />
+        <Route path="/soignant/patient/:id" element={<FichePatient />} />
+        <Route path="/soignant/patient/:id/rapport" element={<Rapport />} />
+        <Route path="*" element={<Accueil />} />
+      </Routes>
+    </BrowserRouter>
+  )
+}

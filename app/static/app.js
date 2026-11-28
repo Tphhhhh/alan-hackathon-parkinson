@@ -158,6 +158,7 @@ function processFrame(ts) {
   while (tapMarks.length && ts - tapMarks[0] > CURVE_WINDOW_MS) tapMarks.shift();
   drawCurve(ts);
 
+  if (state === "countdown" || state === "recording") updateLily(a, ts);
   if (state === "recording") {
     frames.push({ t: ts, hands: hands.map(({ label, score, points }) => ({ label, score, points })) });
     countTap(a, ts);
@@ -184,6 +185,7 @@ function countTap(a, ts) {
       tapMarks.push(ts);
       $("tapCount").textContent = tap.peaks.length;
       showLiveRate();
+      poofLily(ts, tap.peaks.length >= TARGET_TAPS);
       if (tap.peaks.length >= TARGET_TAPS && !tap.doneAt) tap.doneAt = ts;
     }
   }
@@ -352,6 +354,60 @@ function setEngine(text, kind = "") {
   el.className = `engine ${kind}`;
 }
 
+// ------------------------------------------------------------------ nénuphar à pincer
+// Pendant le test, le nénuphar suit le geste : il s'écrase quand le pouce et l'index se referment, fait « pouf »
+// à chaque tapotement compté et repousse aussitôt. Il n'impose aucun rythme ni aucune attente : la mesure (le
+// signal envoyé au serveur) ne change pas, on donne seulement un retour visuel à chaque pincement.
+const LILY = Array.from({ length: 8 }, (_, i) => `/static/img/nenuphar/${i}.webp`);
+for (const src of LILY) new Image().src = src;   // préchargement : aucun clignotement au premier pouf
+let lilyFrame = 0;
+let lilyPoofAt = 0;
+let lilyTimer = 0;
+
+function setLily(i) {
+  if (i === lilyFrame) return;
+  lilyFrame = i;
+  $("lily").src = LILY[i];
+}
+
+function showLily() {
+  clearTimeout(lilyTimer);
+  const el = $("lily");
+  lilyPoofAt = 0;
+  lilyFrame = -1;
+  setLily(0);
+  el.hidden = false;
+  el.classList.remove("gone");
+}
+
+function hideLily(delay = 0) {
+  clearTimeout(lilyTimer);
+  lilyTimer = setTimeout(() => {
+    $("lily").classList.add("gone");
+    lilyTimer = setTimeout(() => ($("lily").hidden = true), 260);
+  }, delay);
+}
+
+function updateLily(a, ts) {
+  if ($("lily").hidden) return;
+  if (lilyPoofAt) {
+    const since = ts - lilyPoofAt;
+    if (since < 80) return setLily(4);    // pouf, bref : rien à attendre avant le pincement suivant
+    if (since < 120) return setLily(5);   // il repousse
+    if (since < 160) return setLily(6);
+  }
+  if (tap?.doneAt || a == null) return setLily(0);
+  const recent = tap?.peaks.slice(-3) ?? [];
+  const open = recent.length ? recent.reduce((s, v) => s + v, 0) / recent.length : 40;
+  const k = Math.min(Math.max((open - a) / Math.max(open - CLOSED_DEG, 5), 0), 1);   // 0 ouvert → 1 fermé
+  setLily(Math.round(k * 3));            // images 0 à 3 : il s'écrase entre les doigts
+}
+
+function poofLily(ts, last) {
+  lilyPoofAt = ts;
+  if (last) hideLily(240);               // 10e pincement : dernier pouf, puis il disparaît
+}
+
 // ------------------------------------------------------------------ séance : main droite puis main gauche
 const HAND_COLORS = { right: "#15203a", left: "#7048e8" };
 const HAND_LETTER = { right: "D", left: "G" };
@@ -409,6 +465,8 @@ async function startTest() {
   state = "countdown";
   renderSteps();
   $("hint").hidden = true;
+  tap = null;
+  showLily();
   const cd = $("countdown");
   cd.hidden = false;
   cd.className = "countdown go";
@@ -420,7 +478,7 @@ async function startTest() {
     await sleep(700);
   }
   cd.className = "countdown go";
-  cd.textContent = "Vite et grand !";
+  cd.textContent = "Vite et grand, sans arrêt !";
   frames = [];
   tap = { open: false, peak: 0, peaks: [], doneAt: 0 };
   tapMarks.length = 0;
@@ -439,6 +497,7 @@ async function finishTest() {
   if (state !== "recording") return;
   state = "scoring";
   renderSteps();
+  if (!$("lily").hidden) hideLily();
   $("countdown").hidden = true;
   $("analysing").hidden = false;
   const body = {
@@ -494,6 +553,7 @@ function cancelSeance() {
   if (["countdown", "recording", "scoring"].includes(state)) return;
   seance = null;
   state = "idle";
+  hideLily();
   hand = PLAN[0];
   $("stepCard").hidden = true;
   $("result").hidden = true;
