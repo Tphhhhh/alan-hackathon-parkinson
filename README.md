@@ -95,6 +95,11 @@ La suite épingle les garanties de la chaîne : rééchantillonnage 30 img/s san
 suivi, temps immobile rogné avant/après le geste, gardes-fours (main vue < 50 %, moins de 5 tapotements, repères
 invalides → 422 ou refus propre), note sur 10 monotone et bornée, zones à seuil exact, lignes JSON corrompues ignorées,
 et les routes de l'historique (filtres, résumé par séance, statistiques, suppressions).
+S'y ajoutent : les bornes exposées par `GET /api/config` (lues dans le schéma Pydantic, pas recopiées),
+le champ `previous` de `POST /api/score` (dernière note ok de la même main, test refusé ignoré),
+le mode `mirrored` et le compteur `labels_seen`, `GET /api/ask` (500 explicite sans clé, forward à la
+passerelle avec `x-api-key`), et le comportement sur historique vide (stats à 0/`None`, résumé `[]`,
+`POST /api/explain` en 404).
 
 ## Lecture par Claude
 
