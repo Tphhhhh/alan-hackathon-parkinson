@@ -33,14 +33,9 @@
 
     <aside class="panel">
       <div class="card" id="setup">
-        <h2>Nouveau test</h2>
-        <p class="instr">Tapotez l'index contre le pouce <b>10&nbsp;fois</b>, aussi <b>grand</b> et aussi <b>vite</b> que possible, <b>sans vous arrêter</b>.</p>
-
-        <span class="label">Main testée</span>
-        <div class="seg" id="handSeg" role="group" aria-label="Main testée">
-          <button type="button" data-hand="left" aria-pressed="false">Main gauche</button>
-          <button type="button" data-hand="right" aria-pressed="true">Main droite</button>
-        </div>
+        <h2>Nouvelle séance</h2>
+        <p class="instr">Les <b>deux mains</b>, l'une après l'autre (droite puis gauche) : 10 tapotements de l'index
+          contre le pouce, aussi <b>grand</b> et aussi <b>vite</b> que possible, <b>sans vous arrêter</b>.</p>
 
         <label class="label" for="moment">Moment de la journée</label>
         <select id="moment">
@@ -64,43 +59,63 @@
           </div>
         </div>
 
-        <button type="button" id="start" class="primary" disabled>Lancer le test</button>
+        <button type="button" id="start" class="primary" disabled>Commencer · main droite</button>
+        <p class="kbd muted">Raccourci : barre d'espace</p>
+      </div>
+
+      <div class="card" id="stepCard" hidden>
+        <div class="step-head"><h2>Séance en cours</h2><button type="button" id="cancel" class="link">Annuler</button></div>
+        <ol class="steps" id="steps"></ol>
+        <button type="button" id="next" class="primary">Lancer la main gauche</button>
         <button type="button" id="stop" class="ghost" hidden>Arrêter et analyser</button>
+        <button type="button" id="redo" class="link redo" hidden>Refaire la main droite</button>
         <p class="kbd muted">Raccourci : barre d'espace</p>
       </div>
 
       <div class="card" id="result" hidden>
-        <div class="label">Résultat · main <span id="resHand">–</span></div>
-        <div class="gauge-box">
-          <canvas id="gauge"></canvas>
+        <div class="label" id="resTitle">Séance</div>
+        <div class="gauge-box"><canvas id="gauge"></canvas></div>
+        <div class="hand-tiles">
+          <div class="hand-tile" id="tile-right">
+            <div class="ht-label"><span class="hand-dot right"></span>Main droite</div>
+            <div class="ht-score"><span class="v">–</span><small>/10</small></div>
+            <div class="ht-zone">–</div>
+            <div class="ht-delta"></div>
+          </div>
+          <div class="hand-tile" id="tile-left">
+            <div class="ht-label"><span class="hand-dot left"></span>Main gauche</div>
+            <div class="ht-score"><span class="v">–</span><small>/10</small></div>
+            <div class="ht-zone">–</div>
+            <div class="ht-delta"></div>
+          </div>
         </div>
-        <div id="bigScore" class="big-score"><span id="score10">–</span><small>/10</small></div>
-        <div id="verdict" class="verdict">–</div>
-        <div id="verdictText" class="verdict-text"></div>
-        <div id="delta" class="delta" hidden></div>
+        <div id="asym" class="asym" hidden></div>
         <div id="factorsBox" class="factors-box" hidden>
           <div class="label">Ce qui pèse sur la note</div>
-          <ul id="factors" class="factors"></ul>
+          <div id="factors"></div>
         </div>
-        <div id="resultError" class="error" hidden></div>
-        <div id="metrics" class="metrics"></div>
+        <table class="mtable">
+          <thead><tr><th></th><th>Droite</th><th>Gauche</th></tr></thead>
+          <tbody id="mbody"></tbody>
+        </table>
         <div class="bars-box">
           <div class="label">Amplitude de chaque tapotement</div>
-          <canvas id="bars"></canvas>
+          <div class="bars-row"><span class="bl right">D</span><canvas id="bars-right"></canvas></div>
+          <div class="bars-row"><span class="bl left">G</span><canvas id="bars-left"></canvas></div>
         </div>
         <ul id="warnings" class="warnings"></ul>
-        <p class="fine">Note sur 10 : 10 = geste normal, 0 = geste très ralenti. Recalée sur les notes des neurologues
-          (MDS-UPDRS 3.4) des vidéos de l'étude de Rochester (2023) : 2,5 points = 1 point de leur échelle.
-          Indice brut du modèle : <b id="scoreValue">–</b>. Outil de suivi, pas de diagnostic.</p>
-        <button type="button" id="again" class="primary">Refaire un test</button>
+        <p class="fine">Note sur 10 par main : 10 = geste normal, 0 = geste très ralenti. Recalée sur les notes des
+          neurologues (MDS-UPDRS 3.4, une note par main) des vidéos de l'étude de Rochester (2023) : 2,5 points =
+          1 point de leur échelle. Outil de suivi, pas de diagnostic.</p>
+        <button type="button" id="again" class="primary">Nouvelle séance</button>
       </div>
 
       <div class="card" id="historyCard">
-        <div class="history-head"><h3>Tests du jour · main <span id="dayHand">droite</span></h3><button type="button" id="clear" class="link">Effacer</button></div>
+        <div class="history-head"><h3>Séances du jour</h3><button type="button" id="clear" class="link">Effacer</button></div>
         <canvas id="day"></canvas>
         <table class="history">
-          <thead><tr><th>Heure</th><th>Main</th><th>Moment</th><th>Verdict</th></tr></thead>
-          <tbody id="historyBody"><tr><td colspan="4" class="muted">Aucun test pour l'instant</td></tr></tbody>
+          <thead><tr><th>Heure</th><th>Moment</th><th>Droite</th><th>Gauche</th></tr></thead>
+          <tbody id="historyBody"><tr><td colspan="4" class="muted">Aucune séance pour l'instant</td></tr></tbody>
         </table>
       </div>
     </aside>

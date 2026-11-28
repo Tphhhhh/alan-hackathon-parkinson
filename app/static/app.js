@@ -23,19 +23,21 @@ const MOMENTS = {
   demande: "À la demande",
 };
 const READABLE = [
-  ["frequency_median_denoised", "Fréquence", "tap/s", 1],
-  ["amplitude_median_denoised", "Amplitude médiane", "°", 0],
-  ["speed_median_denoised", "Vitesse médiane", "°/s", 0],
-  ["amplitude_decrement_last_to_first_half_denoised", "Baisse d'amplitude", "°", 0],
-  ["numInterruptions_denoised", "Interruptions", "", 0],
+  ["frequency_median_denoised", "Rythme", "tap/s", 1],
+  ["amplitude_median_denoised", "Ouverture médiane", "°", 0],
+  ["speed_median_denoised", "Vitesse des doigts", "°/s", 0],
+  ["amplitude_decrement_last_to_first_half_denoised", "Baisse d'ouverture", "°", 0],
+  ["numInterruptions_denoised", "Pauses", "", 0],
   ["maxFreezeDuration_denoised", "Plus long arrêt", "s", 1],
 ];
 
 let landmarker = null;
 let drawer = null;
-let hand = "right";
+const PLAN = ["right", "left"];  // MDS-UPDRS 3.4 : une note par main, droite puis gauche
+let hand = PLAN[0];             // main suivie en ce moment
 let meal = false;
-let state = "idle";             // idle | countdown | recording | scoring | result
+let state = "idle";             // idle | countdown | recording | scoring | between | done
+let seance = null;              // { id, startedAt, context, results: { right, left }, step }
 let frames = [];
 let testStart = 0;
 let tap = null;
@@ -161,7 +163,7 @@ function processFrame(ts) {
     countTap(a, ts);
     const elapsed = ts - testStart;
     if ((tap.doneAt && ts - tap.doneAt > END_DELAY_MS) || elapsed > MAX_TEST_MS) finishTest();
-  } else if (state === "idle" || state === "result") {
+  } else if (state === "idle" || state === "between" || state === "done") {
     updateHint(hands, sel, W, H);
   }
 }
@@ -295,27 +297,33 @@ function drawCurve(now) {
   cctx.stroke();
 }
 
-let lastTaps = [];
-function drawBars(taps) {
-  lastTaps = taps || [];
-  const c = $("bars");
+const lastTaps = { right: [], left: [] };
+function drawBars(handKey, taps) {
+  lastTaps[handKey] = taps || [];
+  const c = $(`bars-${handKey}`);
   const ctx = c.getContext("2d");
   const r = sizeCanvas(c);
   const W = c.width;
   const H = c.height;
   ctx.clearRect(0, 0, W, H);
-  if (!taps?.length) return;
+  if (!taps?.length) {
+    ctx.fillStyle = "#8a93a6";
+    ctx.font = `${11 * r}px system-ui`;
+    ctx.textBaseline = "middle";
+    ctx.fillText("—", 4 * r, H / 2);
+    return;
+  }
   const max = Math.max(60, ...taps.map((t) => t.amplitude));
-  const gap = 6 * r;
+  const gap = 5 * r;
   const bw = (W - gap * (taps.length - 1)) / taps.length;
   taps.forEach((t, k) => {
-    const h = (t.amplitude / max) * (H - 18 * r);
-    ctx.fillStyle = "#2e63e8";
+    const h = (t.amplitude / max) * (H - 16 * r);
+    ctx.fillStyle = HAND_COLORS[handKey];
     ctx.fillRect(k * (bw + gap), H - h, bw, h);
     ctx.fillStyle = "#5d6679";
     ctx.font = `${10 * r}px system-ui`;
     ctx.textAlign = "center";
-    ctx.fillText(`${Math.round(t.amplitude)}°`, k * (bw + gap) + bw / 2, H - h - 4 * r);
+    ctx.fillText(`${Math.round(t.amplitude)}°`, k * (bw + gap) + bw / 2, H - h - 3 * r);
   });
 }
 
@@ -344,20 +352,72 @@ function setEngine(text, kind = "") {
   el.className = `engine ${kind}`;
 }
 
-// ------------------------------------------------------------------ déroulé du test
-async function startTest() {
-  if (state === "countdown" || state === "recording" || state === "scoring" || !landmarker) return;
-  state = "countdown";
+// ------------------------------------------------------------------ séance : main droite puis main gauche
+const HAND_COLORS = { right: "#15203a", left: "#7048e8" };
+const HAND_LETTER = { right: "D", left: "G" };
+const HAND_TITLE = { right: "Main droite", left: "Main gauche" };
+const ASYM_MIN10 = 1.5;         // écart entre les deux mains jugé net (provisoire, à caler sur la répétabilité)
+
+function newSeance() {
+  if (!landmarker || ["countdown", "recording", "scoring"].includes(state)) return;
+  const d = new Date();
+  seance = {
+    id: `s${d.getTime()}`,
+    startedAt: d,
+    context: { moment: $("moment").value, last_dose: $("lastDose").value || null, meal_last_hour: meal },
+    results: {},
+    step: 0,
+  };
+  hand = PLAN[0];
+  $("setup").hidden = true;
   $("result").hidden = true;
-  $("setup").hidden = false;   // le résultat remplace la carte de réglage ; on la remet pour le test
-  $("start").disabled = true;
+  $("stepCard").hidden = false;
+  startTest();
+}
+
+function renderSteps() {
+  $("steps").innerHTML = PLAN.map((h, i) => {
+    const r = seance.results[h];
+    let cls = "";
+    let st = "à faire";
+    if (r?.ok) {
+      cls = "done";
+      st = `<span class="pill s${zoneOf10(r.score10)}">${fmt(r.score10, 1)}/10</span>`;
+    } else if (r) {
+      cls = "failed";
+      st = "à refaire";
+    }
+    if (h === hand && !r?.ok) {
+      cls += " current";
+      if (state === "recording" || state === "countdown") st = "en cours…";
+      else if (state === "scoring") st = "analyse…";
+      else if (r) st = `à refaire : ${r.error}`;
+    }
+    return `<li class="${cls}"><span class="num">${i + 1}</span><span class="what">${HAND_TITLE[h]}</span><span class="state">${st}</span></li>`;
+  }).join("");
+  const busy = ["countdown", "recording", "scoring"].includes(state);
+  $("next").hidden = busy;
+  $("next").textContent = `Lancer la ${HAND_TITLE[hand].toLowerCase()}`;
+  $("stop").hidden = state !== "recording";
+  const prevHand = PLAN[seance.step - 1];
+  $("redo").hidden = busy || !prevHand;
+  if (prevHand) $("redo").textContent = `Refaire la ${HAND_TITLE[prevHand].toLowerCase()}`;
+}
+
+async function startTest() {
+  if (["countdown", "recording", "scoring"].includes(state) || !landmarker || !seance) return;
+  state = "countdown";
+  renderSteps();
   $("hint").hidden = true;
   const cd = $("countdown");
   cd.hidden = false;
+  cd.className = "countdown go";
+  cd.textContent = HAND_TITLE[hand];
+  await sleep(900);
   for (const n of ["3", "2", "1"]) {
     cd.className = "countdown";
     cd.textContent = n;
-    await sleep(800);
+    await sleep(700);
   }
   cd.className = "countdown go";
   cd.textContent = "Vite et grand !";
@@ -368,9 +428,9 @@ async function startTest() {
   $("liveRate").textContent = "";
   $("liveRate").className = "rate";
   $("counter").hidden = false;
-  $("stop").hidden = false;
   testStart = lastTs;
   state = "recording";
+  renderSteps();
   await sleep(700);
   cd.hidden = true;
 }
@@ -378,20 +438,17 @@ async function startTest() {
 async function finishTest() {
   if (state !== "recording") return;
   state = "scoring";
-  $("stop").hidden = true;
+  renderSteps();
   $("countdown").hidden = true;
   $("analysing").hidden = false;
   const body = {
+    session_id: seance.id,
     hand,
     mirrored: false,
     width: video.videoWidth,
     height: video.videoHeight,
     frames,
-    context: {
-      moment: $("moment").value,
-      last_dose: $("lastDose").value || null,
-      meal_last_hour: meal,
-    },
+    context: seance.context,
   };
   let result;
   try {
@@ -408,15 +465,42 @@ async function finishTest() {
   $("analysing").hidden = true;
   $("counter").hidden = true;
   $("hint").hidden = false;
-  $("start").disabled = false;
-  state = "result";
-  const prev = [...sessionsCache].reverse()
-    .find((s) => s.ok && s.hand === hand && s.timestamp?.startsWith(todayStr()));
-  showResult(result, prev);
+  seance.results[hand] = { ...result, hand };
+  if (result.ok && seance.step < PLAN.length - 1) {
+    seance.step += 1;
+    hand = PLAN[seance.step];
+    state = "between";
+    renderSteps();
+  } else if (result.ok) {
+    state = "done";
+    await loadHistory();
+    showSeance(seance);
+  } else {
+    state = "between";       // on reste sur la même main : bouton « Lancer » = refaire
+    renderSteps();
+  }
   loadHistory();
 }
 
-// ------------------------------------------------------------------ lecture du résultat : note sur 10
+function redoPrevious() {
+  if (!seance || seance.step === 0 || ["countdown", "recording", "scoring"].includes(state)) return;
+  seance.step -= 1;
+  hand = PLAN[seance.step];
+  delete seance.results[hand];
+  startTest();
+}
+
+function cancelSeance() {
+  if (["countdown", "recording", "scoring"].includes(state)) return;
+  seance = null;
+  state = "idle";
+  hand = PLAN[0];
+  $("stepCard").hidden = true;
+  $("result").hidden = true;
+  $("setup").hidden = false;
+}
+
+// ------------------------------------------------------------------ lecture : note sur 10, par main
 // Note sur 10 calculée par le serveur : 10 = geste normal, 0 = très ralenti, recalée sur les notes des neurologues
 // (2,5 points = 1 point de leur échelle). Chaque zone = une catégorie des neurologues, centrée sur 10 / 7,5 / 5 / 2,5 / 0.
 const ZONE_LABELS = ["Normal", "Minime", "Léger", "Modéré", "Sévère"];
@@ -424,9 +508,9 @@ const ZONE_COLORS = ["#1f9d55", "#74b816", "#f2a900", "#e8590c", "#c92a2a"];   /
 const ZONE_BG = ["#e9f7ef", "#f1f8e4", "#fdf5dc", "#fdeee4", "#fbe1e1"];
 const ZONE_MIN10 = [8.75, 6.25, 3.75, 1.25, 0];   // note minimale de chaque zone
 const MOMENT_SHORT = { off_matin: "Réveil", pic_on: "+1 h", fin_de_dose: "Avant prise", demande: "Bloqué" };
-const DELTA_MIN10 = 1.0;        // écart jugé parlant entre deux tests (provisoire)
+const DELTA_MIN10 = 1.0;        // écart jugé parlant entre deux séances (provisoire)
 let sessionsCache = [];
-let gaugeValue = null;
+let gaugeValues = {};
 let gaugeAnim = 0;
 
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -440,37 +524,61 @@ const zoneOf10 = (s) => {
 };
 const zoneTop10 = (z) => (z === 0 ? 10 : ZONE_MIN10[z - 1]);
 
-function drawGauge(target) {
+// Regroupe les tests en séances (même session_id) ; une main refaite remplace la précédente.
+function groupSeances(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    const key = r.session_id || r.timestamp;
+    if (!map.has(key)) map.set(key, { id: key, timestamp: r.timestamp, context: r.context, right: null, left: null });
+    const g = map.get(key);
+    if (r.hand !== "right" && r.hand !== "left") continue;
+    if (r.ok || !g[r.hand]?.ok) g[r.hand] = r;
+  }
+  return [...map.values()];
+}
+
+function previousScore(handKey, excludeId) {
+  const seances = groupSeances(sessionsCache).filter((s) => s.id !== excludeId && s.timestamp?.startsWith(todayStr()));
+  for (let i = seances.length - 1; i >= 0; i--) {
+    const r = seances[i][handKey];
+    if (r?.ok && r.score10 != null) return { score10: r.score10, at: seances[i].timestamp.slice(11, 16) };
+  }
+  return null;
+}
+
+function drawGauge(values) {
   cancelAnimationFrame(gaugeAnim);
-  gaugeValue = target;
+  gaugeValues = values;
   const t0 = performance.now();
   const step = (now) => {
     const k = Math.min((now - t0) / 1000, 1);
-    // l'aiguille part de 10 (normal) et descend jusqu'à la note : une mauvaise note « tombe »
-    renderGauge(target == null ? null : 10 - (10 - target) * (1 - Math.pow(1 - k, 3)));
+    const e = 1 - Math.pow(1 - k, 3);
+    const v = {};
+    for (const h of PLAN) if (values[h] != null) v[h] = 10 - (10 - values[h]) * e;   // les aiguilles « tombent » depuis 10
+    renderGauge(v);
     if (k < 1) gaugeAnim = requestAnimationFrame(step);
   };
   gaugeAnim = requestAnimationFrame(step);
 }
 
-function renderGauge(v) {
+function renderGauge(values) {
   const c = $("gauge");
   const ctx = c.getContext("2d");
   const r = sizeCanvas(c);
   const W = c.width;
   const H = c.height;
   ctx.clearRect(0, 0, W, H);
-  const thick = 26 * r;
+  const thick = 24 * r;
   const cy = H - 20 * r;
-  const R = Math.min(W / 2 - thick, cy - thick / 2 - 2 * r);
+  const R = Math.min(W / 2 - thick - 14 * r, cy - thick / 2 - 26 * r);   // place pour les pastilles D / G
   const cx = W / 2;
   const ang = (s) => Math.PI + (Math.min(Math.max(s, 0), 10) / 10) * Math.PI;   // 0 à gauche, 10 à droite
-  const current = v == null ? null : zoneOf10(v);
+  const active = new Set(PLAN.filter((h) => values[h] != null).map((h) => zoneOf10(values[h])));
   ctx.lineWidth = thick;
-  ctx.lineCap = "butt";   // sinon l'arrondi de l'aiguille de l'image précédente déborde sur les segments
+  ctx.lineCap = "butt";
   for (let z = 0; z < 5; z++) {
     ctx.strokeStyle = ZONE_COLORS[z];
-    ctx.globalAlpha = current == null || current === z ? 1 : 0.28;
+    ctx.globalAlpha = !active.size || active.has(z) ? 1 : 0.28;
     ctx.beginPath();
     ctx.arc(cx, cy, R, ang(ZONE_MIN10[z]) + 0.012, ang(zoneTop10(z)) - 0.012);
     ctx.stroke();
@@ -480,102 +588,130 @@ function renderGauge(v) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `600 ${11 * r}px system-ui`;
-  for (let s = 0; s <= 10; s += 2) {   // graduations à l'intérieur de l'arc
+  for (let s = 0; s <= 10; s += 2) {
     const a = ang(s);
-    ctx.fillText(String(s), cx + Math.cos(a) * (R - thick / 2 - 12 * r), cy + Math.sin(a) * (R - thick / 2 - 12 * r));
+    ctx.fillText(String(s), cx + Math.cos(a) * (R - thick / 2 - 11 * r), cy + Math.sin(a) * (R - thick / 2 - 11 * r));
   }
   ctx.font = `700 ${12 * r}px system-ui`;
   ctx.fillStyle = ZONE_COLORS[4];
   ctx.fillText("ralenti", cx - R, cy + 14 * r);
   ctx.fillStyle = ZONE_COLORS[0];
   ctx.fillText("normal", cx + R, cy + 14 * r);
-  if (v == null) return;
-  const a = ang(v);
-  ctx.strokeStyle = "#15203a";
-  ctx.lineWidth = 6 * r;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.lineTo(cx + Math.cos(a) * (R + thick / 2 - 2 * r), cy + Math.sin(a) * (R + thick / 2 - 2 * r));
-  ctx.stroke();
+  for (const h of PLAN) {
+    if (values[h] == null) continue;
+    const a = ang(values[h]);
+    const tip = R + thick / 2 + 2 * r;
+    ctx.strokeStyle = HAND_COLORS[h];
+    ctx.lineWidth = 5 * r;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * tip, cy + Math.sin(a) * tip);
+    ctx.stroke();
+    const lx = cx + Math.cos(a) * (tip + 11 * r);
+    const ly = cy + Math.sin(a) * (tip + 11 * r);
+    ctx.fillStyle = HAND_COLORS[h];
+    ctx.beginPath();
+    ctx.arc(lx, ly, 10 * r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = `800 ${11 * r}px system-ui`;
+    ctx.fillText(HAND_LETTER[h], lx, ly + 0.5 * r);
+  }
   ctx.fillStyle = "#15203a";
   ctx.beginPath();
-  ctx.arc(cx, cy, 11 * r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 10 * r, 0, Math.PI * 2);
   ctx.fill();
 }
 
-function showResult(r, prev) {
+function showSeance(s) {
   $("setup").hidden = true;
+  $("stepCard").hidden = true;
   const card = $("result");
   card.hidden = false;
   card.className = "card";
-  const verdict = $("verdict");
-  const big = $("bigScore");
-  verdict.className = "verdict";
-  big.className = "big-score";
-  $("resHand").textContent = HAND_FR[r.hand] ?? HAND_FR[hand];
-  const err = $("resultError");
-  if (!r.ok) {
-    drawGauge(null);
-    $("score10").textContent = "–";
-    verdict.textContent = "Test à refaire";
-    $("verdictText").textContent = "";
-    $("scoreValue").textContent = "–";
-    err.hidden = false;
-    err.textContent = `Test non exploitable : ${r.error}. Recommencez avec la main bien visible et 10 tapotements amples.`;
-    $("metrics").innerHTML = "";
-    $("delta").hidden = true;
-    $("factorsBox").hidden = true;
-    drawBars([]);
-  } else {
-    err.hidden = true;
+  const t = s.startedAt ? `${pad2(s.startedAt.getHours())}:${pad2(s.startedAt.getMinutes())}` : (s.timestamp ?? "").slice(11, 16);
+  $("resTitle").textContent = `Séance de ${t}${s.context?.moment ? ` · ${MOMENTS[s.context.moment]}` : ""}`;
+  const res = s.results;
+  const zones = {};
+  for (const h of PLAN) {
+    const r = res[h];
+    const tile = $(`tile-${h}`);
+    tile.className = "hand-tile";
+    const delta = tile.querySelector(".ht-delta");
+    delta.className = "ht-delta";
+    delta.textContent = "";
+    if (!r?.ok) {
+      tile.querySelector(".v").textContent = "–";
+      tile.querySelector(".ht-zone").textContent = r ? "à refaire" : "non testée";
+      continue;
+    }
     const z = zoneOf10(r.score10);
-    for (const el of [card, verdict, big]) el.classList.add(`z${z}`);
-    $("score10").textContent = fmt(r.score10, 1);
-    verdict.textContent = ZONE_LABELS[z];
-    $("verdictText").textContent = r.zone_text ?? "";
-    $("scoreValue").textContent = `${fmt(r.severity, 2)} / 4`;
-    drawGauge(r.score10);
-    showDelta(r, prev);
-    const factors = r.factors ?? [];
-    $("factorsBox").hidden = false;
-    $("factors").innerHTML = factors.length
-      ? factors.slice(0, 3).map((f) => `<li>${f}</li>`).join("")
-      : '<li class="good">Geste rapide, ample et régulier</li>';
-    $("metrics").innerHTML = READABLE.map(([k, label, unit, d]) =>
-      `<div class="metric"><div class="v">${fmt(r.readable[k], d)}${unit ? `<small> ${unit}</small>` : ""}</div><div class="k">${label}</div></div>`,
-    ).join("");
-    drawBars(r.taps);
+    zones[h] = z;
+    tile.classList.add(`z${z}`);
+    tile.querySelector(".v").textContent = fmt(r.score10, 1);
+    tile.querySelector(".ht-zone").textContent = ZONE_LABELS[z];
+    const prev = previousScore(h, s.id);
+    if (prev) {
+      const d = r.score10 - prev.score10;
+      const pts = `${d >= 0 ? "+" : "−"}${fmt(Math.abs(d), 1)} pt${Math.abs(d) >= 2 ? "s" : ""}`;
+      if (d <= -DELTA_MIN10) {
+        delta.classList.add("worse");
+        delta.textContent = `▼ ${pts} depuis ${prev.at}`;
+      } else if (d >= DELTA_MIN10) {
+        delta.classList.add("better");
+        delta.textContent = `▲ ${pts} depuis ${prev.at}`;
+      } else {
+        delta.classList.add("same");
+        delta.textContent = `= stable depuis ${prev.at}`;
+      }
+    }
   }
-  const extra = [];
-  if (r.source_fps && r.source_fps < 24) extra.push(`Caméra lente (${fmt(r.source_fps, 0)} img/s) : la mesure de vitesse est moins fiable.`);
-  $("warnings").innerHTML = [...(r.warnings || []), ...extra].map((w) => `<li>${w}</li>`).join("");
-  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
+  const worst = Object.values(zones).length ? Math.max(...Object.values(zones)) : null;
+  if (worst != null) card.classList.add(`z${worst}`);
+  drawGauge({ right: res.right?.ok ? res.right.score10 : null, left: res.left?.ok ? res.left.score10 : null });
 
-function showDelta(r, prev) {
-  const el = $("delta");
-  if (!prev || prev.score10 == null) {
-    el.hidden = true;
-    return;
+  // asymétrie : Parkinson commence souvent d'un côté, la main la plus touchée suit le mieux les fluctuations
+  const asym = $("asym");
+  if (res.right?.ok && res.left?.ok) {
+    const d = res.right.score10 - res.left.score10;
+    const weak = d < 0 ? "right" : "left";
+    for (const h of PLAN) $(`tile-${h}`).classList.toggle("worst", Math.abs(d) >= ASYM_MIN10 && h === weak);
+    asym.hidden = false;
+    if (Math.abs(d) >= ASYM_MIN10) {
+      asym.className = "asym warn";
+      asym.textContent = `${HAND_TITLE[weak]} plus touchée : ${fmt(Math.abs(d), 1)} points de moins que l'autre`;
+    } else {
+      asym.className = "asym ok";
+      asym.textContent = `Les deux mains sont proches (écart de ${fmt(Math.abs(d), 1)} pt)`;
+    }
+  } else {
+    asym.hidden = true;
   }
-  const d = r.score10 - prev.score10;   // positif = mieux
-  const z0 = zoneOf10(prev.score10);
-  const z1 = zoneOf10(r.score10);
-  const at = prev.timestamp.slice(11, 16);
-  const pts = `${d > 0 ? "+" : "−"}${fmt(Math.abs(d), 1)} pt${Math.abs(d) >= 2 ? "s" : ""}`;
-  let cls = "same";
-  let txt = `= Stable depuis ${at} (${fmt(prev.score10, 1)} → ${fmt(r.score10, 1)})`;
-  if (d <= -DELTA_MIN10 || (z1 > z0 && d <= -0.5)) {
-    cls = "worse";
-    txt = `▼ ${pts} depuis ${at} · ${ZONE_LABELS[z0]} → ${ZONE_LABELS[z1]}`;
-  } else if (d >= DELTA_MIN10 || (z1 < z0 && d >= 0.5)) {
-    cls = "better";
-    txt = `▲ ${pts} depuis ${at} · ${ZONE_LABELS[z0]} → ${ZONE_LABELS[z1]}`;
+
+  const blocks = PLAN.filter((h) => res[h]?.ok).map((h) => {
+    const f = res[h].factors ?? [];
+    const items = f.length ? f.slice(0, 2).map((x) => `<li>${x}</li>`).join("") : '<li class="good">Geste rapide, ample et régulier</li>';
+    return `<div class="fh">${HAND_TITLE[h]}</div><ul class="factors">${items}</ul>`;
+  });
+  $("factorsBox").hidden = !blocks.length;
+  $("factors").innerHTML = blocks.join("");
+
+  $("mbody").innerHTML = READABLE.map(([k, label, unit, d]) => {
+    const cell = (h) => (res[h]?.ok ? `${fmt(res[h].readable[k], d)}${unit ? ` ${unit}` : ""}` : "–");
+    return `<tr><td>${label}</td><td>${cell("right")}</td><td>${cell("left")}</td></tr>`;
+  }).join("");
+  for (const h of PLAN) drawBars(h, res[h]?.ok ? res[h].taps : []);
+
+  const warns = [];
+  for (const h of PLAN) {
+    const r = res[h];
+    if (!r) continue;
+    for (const w of r.warnings || []) warns.push(`${HAND_TITLE[h]} : ${w}`);
+    if (r.source_fps && r.source_fps < 24) warns.push(`${HAND_TITLE[h]} : caméra lente (${fmt(r.source_fps, 0)} img/s), vitesse moins fiable.`);
   }
-  el.className = `delta ${cls}`;
-  el.textContent = txt;
-  el.hidden = false;
+  $("warnings").innerHTML = warns.map((w) => `<li>${w}</li>`).join("");
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function drawDay() {
@@ -587,7 +723,7 @@ function drawDay() {
   ctx.clearRect(0, 0, W, H);
   const padL = 62 * r;
   const padR = 10 * r;
-  const padT = 6 * r;
+  const padT = 18 * r;
   const padB = 34 * r;
   const y = (s) => padT + (1 - Math.min(Math.max(s, 0), 10) / 10) * (H - padT - padB);   // 10 en haut
   ctx.font = `600 ${11 * r}px system-ui`;
@@ -601,43 +737,82 @@ function drawDay() {
     ctx.textAlign = "right";
     ctx.fillText(ZONE_LABELS[z], padL - 6 * r, (y0 + y1) / 2);
   }
-  const pts = sessionsCache
-    .filter((s) => s.ok && s.score10 != null && s.hand === hand && s.timestamp?.startsWith(todayStr()))
+  // légende
+  ctx.textAlign = "left";
+  ctx.font = `700 ${11 * r}px system-ui`;
+  let lx = W - padR - 136 * r;
+  for (const h of PLAN) {
+    ctx.strokeStyle = HAND_COLORS[h];
+    ctx.lineWidth = 2.5 * r;
+    ctx.setLineDash(h === "left" ? [6 * r, 4 * r] : []);
+    ctx.beginPath();
+    ctx.moveTo(lx, 8 * r);
+    ctx.lineTo(lx + 18 * r, 8 * r);
+    ctx.stroke();
+    ctx.fillStyle = HAND_COLORS[h];
+    ctx.fillText(h === "right" ? "Droite" : "Gauche", lx + 22 * r, 8 * r);
+    lx += 70 * r;
+  }
+  ctx.setLineDash([]);
+
+  const seances = groupSeances(sessionsCache)
+    .filter((s) => s.timestamp?.startsWith(todayStr()) && (s.right?.ok || s.left?.ok))
     .slice(-8);
-  if (!pts.length) {
+  if (!seances.length) {
     ctx.fillStyle = "#5d6679";
     ctx.textAlign = "center";
     ctx.font = `${12 * r}px system-ui`;
-    ctx.fillText("Les tests de la journée s'afficheront ici", (padL + W - padR) / 2, (padT + H - padB) / 2);
+    ctx.fillText("Les séances de la journée s'afficheront ici", (padL + W - padR) / 2, (padT + H - padB) / 2);
     return;
   }
-  const n = pts.length;
+  const n = seances.length;
   const x = (i) => (n === 1 ? (padL + W - padR) / 2 : padL + 26 * r + (i * (W - padL - padR - 52 * r)) / (n - 1));
-  ctx.strokeStyle = "#15203a";
-  ctx.lineWidth = 2.5 * r;
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  pts.forEach((p, i) => (i ? ctx.lineTo(x(i), y(p.score10)) : ctx.moveTo(x(i), y(p.score10))));
-  ctx.stroke();
-  pts.forEach((p, i) => {
-    const px = x(i);
-    const py = y(p.score10);
-    ctx.fillStyle = ZONE_COLORS[zoneOf10(p.score10)];
-    ctx.strokeStyle = "#fff";
+  const showValues = n <= 5;
+  for (const h of PLAN) {
+    ctx.strokeStyle = HAND_COLORS[h];
     ctx.lineWidth = 2.5 * r;
+    ctx.setLineDash(h === "left" ? [6 * r, 4 * r] : []);
     ctx.beginPath();
-    ctx.arc(px, py, 8 * r, 0, Math.PI * 2);
-    ctx.fill();
+    let pen = false;
+    seances.forEach((s, i) => {
+      const t = s[h];
+      if (!t?.ok) return;
+      if (pen) ctx.lineTo(x(i), y(t.score10));
+      else ctx.moveTo(x(i), y(t.score10));
+      pen = true;
+    });
     ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  seances.forEach((s, i) => {
+    for (const h of PLAN) {
+      const t = s[h];
+      if (!t?.ok) continue;
+      const px = x(i);
+      const py = y(t.score10);
+      ctx.fillStyle = ZONE_COLORS[zoneOf10(t.score10)];
+      ctx.strokeStyle = HAND_COLORS[h];
+      ctx.lineWidth = 2.5 * r;
+      ctx.beginPath();
+      ctx.arc(px, py, 7 * r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (showValues) {
+        const other = s[h === "right" ? "left" : "right"];
+        const above = !other?.ok || t.score10 >= other.score10;
+        ctx.fillStyle = HAND_COLORS[h];
+        ctx.textAlign = "center";
+        ctx.font = `700 ${11 * r}px system-ui`;
+        ctx.fillText(fmt(t.score10, 1), px + 16 * r, above ? py - 9 * r : py + 11 * r);
+      }
+    }
     ctx.textAlign = "center";
     ctx.fillStyle = "#15203a";
-    ctx.font = `700 ${11 * r}px system-ui`;
-    ctx.fillText(fmt(p.score10, 1), px, py < padT + 18 * r ? py + 16 * r : py - 15 * r);
     ctx.font = `600 ${11 * r}px system-ui`;
-    ctx.fillText(p.timestamp.slice(11, 16), px, H - padB + 11 * r);
+    ctx.fillText(s.timestamp.slice(11, 16), x(i), H - padB + 11 * r);
     ctx.fillStyle = "#5d6679";
     ctx.font = `${10 * r}px system-ui`;
-    ctx.fillText(MOMENT_SHORT[p.context?.moment] ?? "", px, H - padB + 25 * r);
+    ctx.fillText(MOMENT_SHORT[s.context?.moment] ?? "", x(i), H - padB + 25 * r);
   });
 }
 
@@ -647,16 +822,17 @@ async function loadHistory() {
   } catch {
     return;
   }
-  const rows = sessionsCache.filter((r) => r.timestamp?.startsWith(todayStr())).slice().reverse();
-  $("historyBody").innerHTML = rows.length
-    ? rows.map((r) => {
-      const z = r.ok && r.score10 != null ? zoneOf10(r.score10) : null;
-      const cell = z == null ? '<span class="muted">refusé</span>'
-        : `<span class="pill s${z}">${fmt(r.score10, 1)}/10</span> ${ZONE_LABELS[z]}`;
-      return `<tr><td>${r.timestamp.slice(11, 16)}</td><td>${HAND_FR[r.hand] ?? "–"}</td>`
-        + `<td>${MOMENTS[r.context?.moment] ?? "–"}</td><td>${cell}</td></tr>`;
-    }).join("")
-    : '<tr><td colspan="4" class="muted">Aucun test pour l\'instant</td></tr>';
+  const seances = groupSeances(sessionsCache).filter((s) => s.timestamp?.startsWith(todayStr())).reverse();
+  const cell = (t) => {
+    if (!t) return '<span class="muted">–</span>';
+    if (!t.ok || t.score10 == null) return '<span class="muted">refusé</span>';
+    const z = zoneOf10(t.score10);
+    return `<span class="pill s${z}">${fmt(t.score10, 1)}</span> ${ZONE_LABELS[z]}`;
+  };
+  $("historyBody").innerHTML = seances.length
+    ? seances.map((s) => `<tr><td>${s.timestamp.slice(11, 16)}</td><td>${MOMENT_SHORT[s.context?.moment] ?? "–"}</td>`
+      + `<td>${cell(s.right)}</td><td>${cell(s.left)}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="muted">Aucune séance pour l\'instant</td></tr>';
   drawDay();
 }
 
@@ -671,15 +847,16 @@ function bindSeg(id, attr, onPick) {
     onPick(b.dataset[attr]);
   });
 }
-bindSeg("handSeg", "hand", (v) => {
-  hand = v;
-  $("dayHand").textContent = HAND_FR[v];
-  drawDay();
-});
 bindSeg("mealSeg", "meal", (v) => (meal = v === "true"));
-$("start").addEventListener("click", startTest);
-$("again").addEventListener("click", startTest);
+$("start").addEventListener("click", newSeance);
+$("again").addEventListener("click", () => {
+  cancelSeance();
+  newSeance();
+});
+$("next").addEventListener("click", startTest);
 $("stop").addEventListener("click", finishTest);
+$("redo").addEventListener("click", redoPrevious);
+$("cancel").addEventListener("click", cancelSeance);
 $("clear").addEventListener("click", async () => {
   await fetch("/api/sessions", { method: "DELETE" });
   loadHistory();
@@ -688,16 +865,21 @@ document.addEventListener("keydown", (e) => {
   if (e.code !== "Space" || e.target.matches("input, select")) return;
   e.preventDefault();
   if (state === "recording") finishTest();
-  else startTest();
+  else if (state === "between") startTest();
+  else if (state === "idle") newSeance();
+  else if (state === "done") {
+    cancelSeance();
+    newSeance();
+  }
 });
 window.addEventListener("resize", () => {
-  drawBars(lastTaps);
+  for (const h of PLAN) drawBars(h, lastTaps[h]);
   drawDay();
-  if (!$("result").hidden) renderGauge(gaugeValue);
+  if (!$("result").hidden) renderGauge(gaugeValues);
 });
 
 const now = new Date();
-$("lastDose").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-if (location.hash === "#debug") window.__debug = { showResult, drawDay };  // répétitions : afficher un résultat sans tapoter
+$("lastDose").value = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+if (location.hash === "#debug") window.__debug = { showSeance, groupSeances, drawDay };  // répétitions
 loadHistory();
 init();

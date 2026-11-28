@@ -142,7 +142,7 @@ button.link { border: 0; background: none; color: var(--muted); font: inherit; f
 #result.z3 { border-top-color: var(--s3); background: linear-gradient(#fdeee4, var(--card) 45%); }
 #result.z4 { border-top-color: var(--s4); background: linear-gradient(#fbe1e1, var(--card) 45%); }
 .gauge-box { margin-top: 4px; }
-#gauge { width: 100%; height: 150px; display: block; }
+#gauge { width: 100%; height: 170px; display: block; }
 .verdict { text-align: center; font-size: 30px; font-weight: 800; line-height: 1.05; margin-top: 10px; letter-spacing: -.01em; }
 .big-score { text-align: center; font-size: 84px; font-weight: 800; line-height: 1; margin-top: -4px; letter-spacing: -.02em; }
 .big-score small { font-size: 30px; font-weight: 700; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
@@ -192,3 +192,44 @@ button.link { border: 0; background: none; color: var(--muted); font: inherit; f
 .counter .rate.fast { background: #e7f6ee; color: #146c3b; }
 .counter .rate.mid { background: #fdf5dc; color: #8a5a00; }
 .counter .rate.slow { background: #fdeee4; color: #b03a08; }
+
+/* --- Séance : deux mains --- */
+.step-head { display: flex; justify-content: space-between; align-items: baseline; }
+.steps { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.steps li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.steps li.current { outline: 2px solid var(--accent); background: var(--accent-soft); }
+.steps .num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+  background: var(--card); border: 1px solid var(--line); font-size: 13px; }
+.steps li.done .num { background: var(--s0); color: #fff; border-color: var(--s0); }
+.steps li.failed .num { background: var(--s4); color: #fff; border-color: var(--s4); }
+.steps .what { flex: 1; font-weight: 600; }
+.steps .state { font-size: 13px; color: var(--muted); text-align: right; }
+button.redo { display: block; margin: 10px auto 0; }
+
+.hand-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.hand-dot.right { background: #15203a; } .hand-dot.left { background: #7048e8; }
+.hand-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.hand-tile { border-radius: 14px; padding: 10px 12px 12px; text-align: center; background: var(--bg); border: 2px solid transparent; }
+.hand-tile.worst { border-color: currentColor; }
+.ht-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.ht-score { font-size: 52px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+.ht-score small { font-size: 20px; color: var(--muted); font-weight: 700; margin-left: 2px; letter-spacing: 0; }
+.ht-zone { font-size: 18px; font-weight: 800; }
+.ht-delta { font-size: 12px; font-weight: 700; margin-top: 4px; min-height: 16px; }
+.ht-delta.worse { color: #a61e1e; } .ht-delta.better { color: #146c3b; } .ht-delta.same { color: var(--muted); }
+.hand-tile.z0 { background: #e9f7ef; color: var(--s0); } .hand-tile.z1 { background: #f1f8e4; color: #4d7c0f; }
+.hand-tile.z2 { background: #fdf5dc; color: #b07a00; } .hand-tile.z3 { background: #fdeee4; color: #d9480f; }
+.hand-tile.z4 { background: #fbe1e1; color: var(--s4); }
+.hand-tile .ht-score small, .hand-tile .ht-label { color: var(--muted); }
+.asym { margin: 12px auto 0; width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 12px; font-weight: 700; font-size: 14px; text-align: center; }
+.asym.warn { background: #fdf5dc; color: #8a5a00; } .asym.ok { background: var(--bg); color: var(--muted); }
+#factors .fh { font-weight: 700; font-size: 13px; margin-top: 6px; }
+.mtable { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 14px; }
+.mtable th { text-align: right; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px; border-bottom: 1px solid var(--line); }
+.mtable td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.mtable td:first-child, .mtable th:first-child { text-align: left; color: var(--muted); }
+.bars-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.bars-row canvas { flex: 1; height: 64px; display: block; min-width: 0; }
+.bl { font-weight: 800; font-size: 13px; width: 16px; }
+.bl.right { color: #15203a; } .bl.left { color: #7048e8; }
+.history td .pill { font-size: 12px; }

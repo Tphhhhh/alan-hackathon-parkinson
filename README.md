@@ -15,9 +15,13 @@ Puis ouvrir **http://localhost:8000** dans Chrome ou Edge et autoriser la camér
 joint le serveur directement. Au premier lancement, le serveur télécharge MediaPipe JS (15 Mo) et le modèle de main
 (8 Mo) ; ensuite la démo marche hors ligne.
 
-Déroulé : choisir la main, la montrer à la caméra (le bandeau passe au vert), appuyer sur **Lancer le test** ou la
-barre d'espace, tapoter 10 fois. Le test s'arrête seul au 10e tapotement et affiche la note, les mesures et
-l'amplitude de chaque tapotement. Chaque test est ajouté à `data/sessions.jsonl` (non versionné).
+Déroulé d'une **séance** (comme l'item 3.4 du MDS-UPDRS, qui note chaque main séparément) : renseigner le moment,
+l'heure de la dernière prise et le repas, puis **main droite** et **main gauche** à la suite, 10 tapotements chacune.
+Chaque test s'arrête seul au 10e tapotement ; une main ratée se refait sans perdre l'autre. Le résultat montre
+les deux notes sur 10, l'écart avec la séance précédente pour chaque main et l'**asymétrie** (Parkinson commence
+souvent d'un côté : la main la plus touchée est celle qui suit le mieux les fluctuations ON/OFF). La courbe du jour
+trace une ligne par main. Chaque test est ajouté à `data/sessions.jsonl` avec son identifiant de séance, et ses
+repères bruts à `data/raw/` (non versionnés).
 
 ## Lire le résultat : une note sur 10
 

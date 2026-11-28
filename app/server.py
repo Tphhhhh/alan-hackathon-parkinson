@@ -78,6 +78,7 @@ class Context(BaseModel):
 
 
 class ScoreRequest(BaseModel):
+    session_id: Optional[str] = Field(default=None, max_length=64)  # séance = main droite + main gauche
     hand: Literal["left", "right"]
     mirrored: bool = False
     width: int = Field(gt=0)
@@ -97,7 +98,7 @@ def api_score(req: ScoreRequest):
 
     result = score.score_series(data)
     result.pop("features", None)
-    result.update(hand=req.hand, source_fps=data["source_fps"], cropped_s=data["cropped_s"],
+    result.update(session_id=req.session_id, hand=req.hand, source_fps=data["source_fps"], cropped_s=data["cropped_s"],
                   labels_seen=_labels_seen(frames), context=req.context.model_dump() if req.context else None,
                   timestamp=datetime.now().isoformat(timespec="seconds"))
     _save(result)
@@ -169,9 +170,10 @@ def _save_raw(req, stamp):
 
 def _save(result):
     SESSIONS.parent.mkdir(exist_ok=True)
-    keep = {k: result.get(k) for k in ("timestamp", "hand", "context", "ok", "error", "severity", "severity_class",
+    keep = {k: result.get(k) for k in ("timestamp", "session_id", "hand", "context", "ok", "error", "severity",
+                                       "severity_class",
                                        "severity_label", "score10", "equivalent", "zone", "zone_label",
-                                       "readable", "taps", "warnings",
+                                       "zone_text", "factors", "readable", "taps", "warnings",
                                        "detection_rate",
                                        "source_fps", "duration_s")}
     with _lock, SESSIONS.open("a", encoding="utf-8") as f:

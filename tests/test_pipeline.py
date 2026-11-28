@@ -125,7 +125,8 @@ def test_api_score_bout_en_bout(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
     client = TestClient(server.app)  # sans « with » : pas de téléchargement au démarrage
 
-    body = {"hand": "right", "width": W, "height": H, "frames": live_frames(freq=3.0, amp_start=50, amp_end=48),
+    body = {"session_id": "s123", "hand": "right", "width": W, "height": H,
+            "frames": live_frames(freq=3.0, amp_start=50, amp_end=48),
             "context": {"moment": "pic_on", "last_dose": "08:00", "meal_last_hour": False}}
     r = client.post("/api/score", json=body)
     assert r.status_code == 200, r.text
@@ -142,3 +143,5 @@ def test_api_score_bout_en_bout(tmp_path, monkeypatch):
 
     saved = client.get("/api/sessions").json()
     assert len(saved) == 2 and saved[0]["context"]["moment"] == "pic_on"
+    assert {s["session_id"] for s in saved} == {"s123"} and {s["hand"] for s in saved} == {"right", "left"}
+    assert saved[0]["score10"] is not None and saved[0]["factors"] is not None
