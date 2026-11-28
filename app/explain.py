@@ -106,6 +106,8 @@ def template(d):
             if d.get("derniere_prise"):
                 s += f" ({d['derniere_prise']})"
         s += "."
+        if d.get("repas_dans_l_heure"):  # même champ que celui exploité par le prompt Claude
+            s += " Un repas a eu lieu dans l'heure qui précède le test."
     if len(hands) == 2:
         (h1, f1), (h2, f2) = hands.items()
         gap = f1["note_sur_10"] - f2["note_sur_10"]
