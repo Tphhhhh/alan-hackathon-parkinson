@@ -878,7 +878,21 @@ function drawDay() {
     return;
   }
   const n = seances.length;
-  const x = (i) => (n === 1 ? (padL + W - padR) / 2 : padL + 26 * r + (i * (W - padL - padR - 52 * r)) / (n - 1));
+  // axe des temps proportionnel à l'heure réelle : un grand trou entre deux séances se voit (et non un espacement uniforme)
+  const minutesOf = (s) => {
+    const p = (s.timestamp ?? "").slice(11, 16).split(":");
+    return p.length === 2 && p.every((v) => /^\d+$/.test(v)) ? (+p[0]) * 60 + (+p[1]) : null;
+  };
+  const mins = seances.map(minutesOf);
+  const t0 = mins[0];
+  const t1 = mins[n - 1];
+  const spanOk = t0 != null && t1 != null && t1 > t0 && mins.every((m) => m != null);
+  const x = (i) => {
+    if (n === 1) return (padL + W - padR) / 2;
+    if (!spanOk) return padL + 26 * r + (i * (W - padL - padR - 52 * r)) / (n - 1);   // repli : espacement uniforme
+    const m = Math.min(Math.max(mins[i], t0), t1);   // un horodatage déréglé ne sort pas du tracé
+    return padL + 26 * r + ((m - t0) / (t1 - t0)) * (W - padL - padR - 52 * r);
+  };
   const showValues = n <= 5;
   const labelEvery = Math.ceil(n / 5);   // heures espacées si beaucoup de séances (évite le chevauchement)
   for (const h of PLAN) {
