@@ -301,6 +301,22 @@ def api_stats():
     }
 
 
+@app.get("/api/config")
+def api_config():
+    """Contraintes publiques de l'API de test : la page valide avant d'envoyer sans recopier les limites en dur.
+    Les bornes viennent du schéma JSON des modèles de requête (source unique avec la validation)."""
+    props = ScoreRequest.model_json_schema()["properties"]
+    return {
+        "moments": dict(explain.MOMENTS),  # clés -> libellé, depuis la source unique d'explain
+        "last_dose_format": "HH:MM",
+        "frames_min": props["frames"].get("minItems"),
+        "frames_max": props["frames"].get("maxItems"),
+        "largeur_max_px": props["width"].get("maximum"),
+        "hauteur_max_px": props["height"].get("maximum"),
+        "mains_max_par_image": Frame.model_json_schema()["properties"]["hands"].get("maxItems"),
+    }
+
+
 @app.get("/api/zones")
 def api_zones():
     """Seuils et libellés des zones de lecture, pour la jauge et la courbe du jour."""
