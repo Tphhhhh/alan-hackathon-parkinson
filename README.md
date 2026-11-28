@@ -82,6 +82,7 @@ Le navigateur ne calcule rien de définitif : le serveur refait tout le calcul a
 | `GET /api/config` | contraintes publiques de `POST /api/score` (moments connus, bornes du payload) lues dans le schéma des modèles |
 | `GET /api/zones` | seuils, libellés et textes des verdicts, pour la jauge et la courbe du jour |
 | `GET /api/health` | sonde de santé (load balancer + `HEALTHCHECK` du conteneur) |
+| `GET /api/ask?q=...` | question libre à la passerelle du hackathon (modèle `claude-sonnet`), renvoie `{"answer": ...}` ; `500` explicite si `HACKATHON_AI_BASE_URL`/`HACKATHON_AI_KEY` manquent |
 
 ## Vérifier
 
