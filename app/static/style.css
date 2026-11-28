@@ -235,10 +235,10 @@ button.redo { display: block; margin: 10px auto 0; }
 .history td .pill { font-size: 12px; }
 
 /* Nénuphar à pincer pendant le test (images 0-3 : il s'écrase, 4 : pouf, 5-7 : il repousse) */
-.lily {
-  position: absolute; left: 50%; top: 58%; width: 24%; aspect-ratio: 1;
-  transform: translate(-50%, -50%); pointer-events: none;
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .28));
+.lily {   /* discret : il accompagne le geste sans attirer le regard (sinon on ralentit pour le regarder) */
+  position: absolute; left: 50%; top: 60%; width: 12%; aspect-ratio: 1;
+  transform: translate(-50%, -50%); pointer-events: none; opacity: .85;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .2));
   transition: opacity .25s ease, transform .25s ease;
 }
 .lily.gone { opacity: 0; transform: translate(-50%, -50%) scale(.5); }

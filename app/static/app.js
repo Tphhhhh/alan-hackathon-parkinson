@@ -392,9 +392,9 @@ function updateLily(a, ts) {
   if ($("lily").hidden) return;
   if (lilyPoofAt) {
     const since = ts - lilyPoofAt;
-    if (since < 120) return setLily(4);   // pouf
-    if (since < 190) return setLily(5);   // il repousse
-    if (since < 250) return setLily(6);
+    if (since < 80) return setLily(4);    // pouf, bref : rien à attendre avant le pincement suivant
+    if (since < 120) return setLily(5);   // il repousse
+    if (since < 160) return setLily(6);
   }
   if (tap?.doneAt || a == null) return setLily(0);
   const recent = tap?.peaks.slice(-3) ?? [];
@@ -478,7 +478,7 @@ async function startTest() {
     await sleep(700);
   }
   cd.className = "countdown go";
-  cd.textContent = "Pincez le nénuphar !";
+  cd.textContent = "Vite et grand, sans arrêt !";
   frames = [];
   tap = { open: false, peak: 0, peaks: [], doneAt: 0 };
   tapMarks.length = 0;
