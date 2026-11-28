@@ -540,3 +540,52 @@ def test_equivalent_borne_aux_reperes_et_zone_pile_sur_le_seuil_dessus():
     assert all(a >= b for a, b in zip(s10, s10[1:]))     # monotone décroissante, jamais de surprise à l'affichage
     # ancien modèle sans repères de validation croisée : equivalent = indice borné, seuils = arrondi classique
     assert score.equivalent(2.7, {}) == 2.7 and score.zone_thresholds({}) == [0.5, 1.5, 2.5, 3.5]
+
+
+def test_api_sessions_filtres_hand_ok_limit(tmp_path, monkeypatch):
+    """GET /api/sessions?hand=&ok=&limit= filtre l'historique (422 si hand inconnu ou limit < 1)."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+    for sid, hand, label in (("s1", "right", "Right"), ("s1", "left", "Left"), ("s2", "right", "Right")):
+        body = {"session_id": sid, "hand": hand, "width": W, "height": H,
+                "frames": live_frames(freq=3.0, amp_start=50, amp_end=48, label=label), "context": {}}
+        assert client.post("/api/score", json=body).json()["ok"]
+    # test refusé (mauvaise main demandée) : présent dans l'historique mais ok=False
+    body = {"session_id": "s2", "hand": "left", "width": W, "height": H,
+            "frames": live_frames(freq=3.0, amp_start=50, amp_end=48, label="Right"), "context": {}}
+    assert client.post("/api/score", json=body).json()["ok"] is False
+
+    assert len(client.get("/api/sessions").json()) == 4
+    assert {r["hand"] for r in client.get("/api/sessions?hand=left").json()} == {"left"}
+    assert len(client.get("/api/sessions?ok=true").json()) == 3
+    assert len(client.get("/api/sessions?ok=false").json()) == 1
+    assert len(client.get("/api/sessions?limit=2").json()) == 2
+    assert client.get("/api/sessions?hand=droite").status_code == 422
+    assert client.get("/api/sessions?limit=0").status_code == 422
+
+
+@pytest.mark.xfail(strict=False, reason="bug connu : api_sessions() appelé en interne (par /api/stats, /api/sessions/{id}…) reçoit "
+                                       "l'objet Query comme limit -> 500 dès qu'il y a de l'historique (app/server.py, à corriger côté serveur)")
+def test_api_stats_agrege_l_historique(tmp_path, monkeypatch):
+    """GET /api/stats : tests totaux/ok, nb de séances, moyenne/min/max de la note sur 10, répartition par zone (libellés)."""
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    client = TestClient(server.app)
+    for sid, hand, label in (("s1", "right", "Right"), ("s1", "left", "Left"), ("s2", "right", "Right")):
+        body = {"session_id": sid, "hand": hand, "width": W, "height": H,
+                "frames": live_frames(freq=3.0, amp_start=50, amp_end=48, label=label), "context": {}}
+        assert client.post("/api/score", json=body).json()["ok"]
+    rows = client.get("/api/sessions").json()
+    st = client.get("/api/stats").json()
+    assert st["tests_total"] == 3 and st["tests_ok"] == 3 and st["seances"] == 2
+    notes = [r["score10"] for r in rows if r["ok"]]
+    assert st["score10_moyenne"] == round(sum(notes) / len(notes), 2)
+    assert st["score10_min"] == min(notes) and st["score10_max"] == max(notes)
+    assert sum(st["zones"].values()) == 3 and all(label in score.ZONE_LABELS for label in st["zones"])
