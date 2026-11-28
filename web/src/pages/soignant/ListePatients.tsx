@@ -1,9 +1,19 @@
+// Accueil du soignant, volontairement simple : une molette pour choisir le patient, puis l'essentiel sur lui.
+// La molette s'ouvre sur le patient le plus urgent (alertes graves d'abord).
+
+import { useRef, useState } from 'react'
+import type { WheelEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import type { Alerte } from '../../lib/alertes'
 import { alertes, sessions } from '../../lib/alertes'
 import { phaseDuJour } from '../../lib/protocole'
 import { useEtat, useMaintenant } from '../../lib/store'
-import { fmtDate, fmtDateCourte, fmtHeure } from '../../lib/temps'
+import { ajouterJours, fmtDate, fmtDateCourte, fmtHeure, JOUR } from '../../lib/temps'
 import { age, EnteteSoignant, fr1, PastillePhase } from './commun'
+import { EvolutionPatient } from './Evolution'
+
+/** Urgence d'un patient : une alerte « haute » (chute, mouvements involontaires) pèse plus lourd. */
+const urgence = (a: Alerte[]) => a.reduce((n, x) => n + (x.niveau === 'haute' ? 10 : 3), 0)
 
 export function ListePatients() {
   const e = useEtat()
@@ -11,15 +21,29 @@ export function ListePatients() {
   const navigate = useNavigate()
 
   const lignes = e.patients.map((p) => {
-    const a = alertes(e, p, now)
+    const a = [...alertes(e, p, now)].sort((x, y) => (x.niveau === y.niveau ? 0 : x.niveau === 'haute' ? -1 : 1))
     const derniere = e.mesures.filter((m) => m.patientId === p.id && new Date(m.heure) <= now)
       .sort((x, y) => y.heure.localeCompare(x.heure))[0]
-    const s = sessions(e, p.id, now).filter((x) => x.ecart !== null)
-    return { p, a, derniere, ecart: s.length ? s[s.length - 1].ecart : null, info: phaseDuJour(e, p, now) }
-  }).sort((x, y) => y.a.length - x.a.length)
+    const s = sessions(e, p.id, now)
+    const completes = s.filter((x) => x.ecart !== null && x.jour >= ajouterJours(now, -30))
+    const rdvDans = p.prochainRdv ? Math.ceil((new Date(p.prochainRdv).getTime() - now.getTime()) / JOUR) : null
+    return { p, a, derniere, s, ecart: completes.length ? completes[completes.length - 1].ecart : null, info: phaseDuJour(e, p, now), rdvDans }
+  }).sort((x, y) => urgence(y.a) - urgence(x.a) || (x.rdvDans ?? 999) - (y.rdvDans ?? 999))
 
-  const nbAlertes = lignes.reduce((n, l) => n + l.a.length, 0)
-  const nbIntensifs = lignes.filter((l) => l.info.phase === 'intensive').length
+  const [choisi, setChoisi] = useState(0)
+  const i = Math.min(choisi, Math.max(0, lignes.length - 1))
+  const aller = (n: number) => setChoisi(Math.max(0, Math.min(lignes.length - 1, n)))
+
+  // Molette de la souris : un cran = un patient (on ignore les petits mouvements et les rafales).
+  const dernierCran = useRef(0)
+  const surMolette = (ev: WheelEvent) => {
+    const d = Math.abs(ev.deltaY) > Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX
+    if (Math.abs(d) < 20 || performance.now() - dernierCran.current < 350) return
+    dernierCran.current = performance.now()
+    aller(i + (d > 0 ? 1 : -1))
+  }
+
+  const l = lignes[i]
 
   return (
     <>
@@ -28,47 +52,76 @@ export function ListePatients() {
         <div className="ligne" style={{ justifyContent: 'space-between' }}>
           <div>
             <h1 style={{ fontSize: 28 }}>Mes patients</h1>
-            <p className="discret">Vous ne regardez pas ces données tous les jours : seules les alertes demandent une action.</p>
+            <p className="discret">{now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
           <Link to="/soignant/nouveau" className="btn btn-principal">+ Nouveau patient</Link>
         </div>
 
-        <div className="kpis">
-          <div className="kpi"><div className="valeur">{e.patients.length}</div><div className="libelle">patients suivis</div></div>
-          <div className="kpi"><div className="valeur" style={{ color: nbAlertes ? 'var(--rouge)' : undefined }}>{nbAlertes}</div><div className="libelle">alertes en cours</div></div>
-          <div className="kpi"><div className="valeur">{nbIntensifs}</div><div className="libelle">en phase intensive</div></div>
-          <div className="kpi"><div className="valeur">{e.mesures.filter((m) => (now.getTime() - new Date(m.heure).getTime()) < 7 * 864e5 && new Date(m.heure) <= now).length}</div><div className="libelle">vidéos sur 7 jours</div></div>
+        {/* Molette de sélection du patient. */}
+        <div className="molette" onWheel={surMolette} tabIndex={0} aria-label="Choisir un patient"
+          onKeyDown={(ev) => {
+            if (ev.key === 'ArrowRight') aller(i + 1)
+            if (ev.key === 'ArrowLeft') aller(i - 1)
+            if (ev.key === 'Enter' && l) navigate(`/soignant/patient/${l.p.id}`)
+          }}>
+          <button className="molette-fleche" onClick={() => aller(i - 1)} disabled={i === 0} aria-label="Patient précédent">‹</button>
+          <div className="molette-fenetre">
+            <div className="molette-piste" style={{ transform: `translateX(calc(-${i} * var(--pas-molette)))` }}>
+              {lignes.map(({ p, a }, n) => {
+                const statut = a.some((x) => x.niveau === 'haute') ? 'haute' : a.length ? 'moyenne' : 'ok'
+                return (
+                  <button key={p.id} className={`molette-patient ${n === i ? 'choisi' : ''} ${Math.abs(n - i) > 1 ? 'loin' : ''}`}
+                    onClick={() => (n === i ? navigate(`/soignant/patient/${p.id}`) : aller(n))} aria-current={n === i}>
+                    <span className={`molette-avatar ${statut}`}>
+                      {`${p.prenom[0] ?? ''}${p.nom[0] ?? ''}`.toUpperCase()}
+                      {a.length > 0 && <span className="molette-badge">{a.length}</span>}
+                    </span>
+                    <span className="molette-nom">{p.prenom} {p.nom}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <button className="molette-fleche" onClick={() => aller(i + 1)} disabled={i === lignes.length - 1} aria-label="Patient suivant">›</button>
         </div>
+        <p className="discret petit" style={{ textAlign: 'center', marginTop: -6 }}>
+          {i + 1} / {lignes.length} · tournez la molette ou cliquez sur un patient
+        </p>
 
-        <div className="carte" style={{ padding: 8 }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Patient</th><th>Phase</th><th>Alertes</th><th>Dernière vidéo</th><th>Réponse à la dose</th><th>Prochain RDV</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lignes.map(({ p, a, derniere, ecart, info }) => (
-                <tr key={p.id} className="cliquable" onClick={() => navigate(`/soignant/patient/${p.id}`)}>
-                  <td>
-                    <strong>{p.prenom} {p.nom}</strong>
-                    <div className="discret petit">{age(p, now)} ans · diagnostic {p.anneeDiagnostic}</div>
-                  </td>
-                  <td><PastillePhase info={info} /></td>
-                  <td>
-                    {a.length
-                      ? <span className="pastille pastille-alerte" title={a.map((x) => x.titre).join('\n')}>{a.length} · {a[0].titre}</span>
-                      : <span className="pastille pastille-ok">RAS</span>}
-                  </td>
-                  <td className="petit">{derniere ? <>{fmtDateCourte(derniere.heure)} · {fmtHeure(derniere.heure)}</> : '—'}</td>
-                  <td className="petit">{ecart !== null ? <>−{fr1(ecart)} point</> : '—'}</td>
-                  <td className="petit">{p.prochainRdv ? fmtDate(p.prochainRdv) : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="discret petit">« Réponse à la dose » : amélioration du score entre le réveil et 1 h à 1 h 30 après la 1re prise, à la dernière session. Score de 0 (normal) à 4 (sévère).</p>
+        {/* L'essentiel sur le patient choisi. */}
+        {l && (
+          <div className="carte tb-patient">
+            <div className="tb-patient-tete">
+              <div>
+                <h2>{l.p.prenom} {l.p.nom}</h2>
+                <span className="discret">{age(l.p, now)} ans · Parkinson diagnostiqué en {l.p.anneeDiagnostic}</span>
+              </div>
+              <PastillePhase info={l.info} />
+            </div>
+
+            {l.a.length
+              ? (
+                <ul className="tb-alertes">
+                  {l.a.map((x) => (
+                    <li key={x.id} className={x.niveau}><strong>{x.titre}</strong><span>{x.detail}</span></li>
+                  ))}
+                </ul>
+              )
+              : <p className="tb-ras">Aucune alerte : rien à faire pour ce patient.</p>}
+
+            <EvolutionPatient sessions={l.s} now={now} hauteur={260} />
+
+            <div className="tb-patient-bas">
+              <div className="tb-chiffres">
+                <div><span>Réponse à la dose</span><strong>{l.ecart !== null ? `−${fr1(l.ecart)} point` : '—'}</strong></div>
+                <div><span>Dernière vidéo</span><strong>{l.derniere ? `${fmtDateCourte(l.derniere.heure)} · ${fmtHeure(l.derniere.heure)}` : '—'}</strong></div>
+                <div><span>Prochain rendez-vous</span><strong>{l.p.prochainRdv ? `${fmtDate(l.p.prochainRdv)}${l.rdvDans !== null && l.rdvDans >= 0 ? ` · dans ${l.rdvDans} j` : ''}` : '—'}</strong></div>
+              </div>
+            </div>
+
+            <button className="btn btn-principal tb-ouvrir-fiche" onClick={() => navigate(`/soignant/patient/${l.p.id}`)}>Ouvrir la fiche →</button>
+          </div>
+        )}
       </div>
     </>
   )
