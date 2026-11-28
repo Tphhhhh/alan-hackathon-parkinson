@@ -99,6 +99,8 @@ def template(d):
         return "Aucun test exploitable dans cette séance : refaites le test, main bien visible face à la caméra."
     parts = [" et ".join(f"{h} {_fmt(f['note_sur_10'])}/10 ({(f['niveau'] or '?').lower()})" for h, f in hands.items())]
     s = f"Notes de la séance : {parts[0]}."
+    if len(hands) == 1:  # comme le demande le prompt Claude : on le dit, sans inventer l'autre main
+        s += " Une seule main a un résultat exploitable dans cette séance."
     if d.get("moment"):  # même contexte que celui demandé au prompt Claude (moment, délai depuis la prise)
         s += f" Moment de la journée : {d['moment']}"
         if d.get("minutes_depuis_la_prise") is not None:
