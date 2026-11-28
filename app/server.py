@@ -25,8 +25,10 @@ from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "model"))
+sys.path.insert(0, str(ROOT / "app"))
 import capture  # noqa: E402
 import score  # noqa: E402
+import explain  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 VENDOR = STATIC / "vendor" / "tasks-vision"
@@ -129,6 +131,34 @@ def api_sessions():
                 r["equivalent"] = round(score.equivalent(r["severity"], bundle), 2)
                 r["score10"] = score.score10(r["equivalent"])
     return rows
+
+
+class ExplainRequest(BaseModel):
+    session_id: str = Field(max_length=64)
+
+
+@app.post("/api/explain")
+def api_explain(req: ExplainRequest):
+    """Lecture de la séance en langage simple, par Claude via la passerelle (ou texte modèle sans clé)."""
+    rows = api_sessions()
+    seances = {}
+    for r in rows:  # dernier test réussi de chaque main par séance, même règle que groupSeances() dans la page
+        g = seances.setdefault(r.get("session_id") or r["timestamp"], {})
+        if r.get("ok") or not g.get(r["hand"], {}).get("ok"):
+            g[r["hand"]] = r
+    if req.session_id not in seances:
+        raise HTTPException(404, "séance inconnue")
+    by_time = sorted(seances.items(), key=lambda kv: min(r["timestamp"] for r in kv[1].values()))
+    i = [k for k, _ in by_time].index(req.session_id)
+    current = sorted(by_time[i][1].values(), key=lambda r: r["timestamp"])
+    day = current[0]["timestamp"][:10]
+    previous = None
+    for _, hands in reversed(by_time[:i]):
+        prev = sorted(hands.values(), key=lambda r: r["timestamp"])
+        if prev[0]["timestamp"][:10] == day and any(r.get("ok") for r in prev):
+            previous = prev
+            break
+    return explain.explain(current, previous)
 
 
 @app.get("/api/zones")

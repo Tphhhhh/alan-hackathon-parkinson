@@ -711,7 +711,33 @@ function showSeance(s) {
     if (r.source_fps && r.source_fps < 24) warns.push(`${HAND_TITLE[h]} : caméra lente (${fmt(r.source_fps, 0)} img/s), vitesse moins fiable.`);
   }
   $("warnings").innerHTML = warns.map((w) => `<li>${w}</li>`).join("");
+  showExplain(s.id);
   card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// Lecture de la séance en langage simple : Claude via la passerelle, ou texte modèle si le serveur n'a pas de clé.
+async function showExplain(id) {
+  const box = $("explainBox");
+  const text = $("explainText");
+  box.hidden = false;
+  box.className = "explain-box loading";
+  $("explainLabel").textContent = "Lecture par Claude";
+  text.textContent = "Rédaction en cours…";
+  try {
+    const resp = await fetch("/api/explain", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: id }),
+    });
+    if (!resp.ok) throw new Error(resp.status);
+    const out = await resp.json();
+    if (seance?.id !== id) return;   // une autre séance a démarré entre-temps
+    box.className = `explain-box ${out.source}`;
+    $("explainLabel").textContent = out.source === "claude" ? "Lecture par Claude" : "Lecture automatique (sans IA)";
+    text.textContent = out.text;
+  } catch {
+    box.hidden = true;
+  }
 }
 
 function drawDay() {

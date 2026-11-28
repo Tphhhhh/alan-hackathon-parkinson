@@ -151,3 +151,72 @@ def test_api_score_bout_en_bout(tmp_path, monkeypatch):
     assert len(saved) == 2 and saved[0]["context"]["moment"] == "pic_on"
     assert {s["session_id"] for s in saved} == {"s123"} and {s["hand"] for s in saved} == {"right", "left"}
     assert saved[0]["score10"] is not None and saved[0]["factors"] is not None
+
+
+def test_api_explain_texte_modele_puis_claude_via_la_passerelle(tmp_path, monkeypatch):
+    """Lecture d'une séance : texte modèle sans clé, Claude via une passerelle LiteLLM factice, repli si elle échoue."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from fastapi.testclient import TestClient
+
+    import server
+
+    monkeypatch.setattr(server, "SESSIONS", tmp_path / "sessions.jsonl")
+    monkeypatch.delenv("LLM_GATEWAY_URL", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    client = TestClient(server.app)
+
+    def run(sid, freq, amp_start, amp_end):
+        for hand, label in (("right", "Right"), ("left", "Left")):
+            body = {"session_id": sid, "hand": hand, "width": W, "height": H,
+                    "frames": live_frames(freq=freq, amp_start=amp_start, amp_end=amp_end, label=label),
+                    "context": {"moment": "fin_de_dose", "last_dose": "08:00", "minutes_since_dose": 170}}
+            assert client.post("/api/score", json=body).json()["ok"]
+
+    run("s1", 4.0, 50, 49)   # séance normale
+    run("s2", 2.0, 30, 12)   # séance ralentie, ouverture qui diminue
+
+    assert client.post("/api/explain", json={"session_id": "inconnue"}).status_code == 404
+
+    out = client.post("/api/explain", json={"session_id": "s2"}).json()
+    assert out["source"] == "modele"
+    assert "main droite" in out["text"] and "Par rapport à la séance de" in out["text"] and "baisse" in out["text"]
+
+    seen = {}
+
+    class Gateway(BaseHTTPRequestHandler):
+        status = 200
+
+        def do_POST(self):
+            seen.update(path=self.path, key=self.headers.get("x-api-key"),
+                        body=json.loads(self.rfile.read(int(self.headers["content-length"]))))
+            self.send_response(self.status)
+            self.send_header("content-type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"content": [{"type": "text", "text": "Vos gestes sont plus lents."}]}).encode())
+
+        def log_message(self, *a):
+            pass
+
+    gw = HTTPServer(("127.0.0.1", 0), Gateway)
+    threading.Thread(target=gw.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("LLM_GATEWAY_URL", f"http://127.0.0.1:{gw.server_port}/")
+        monkeypatch.setenv("LLM_API_KEY", "sk-test")
+        monkeypatch.setenv("LLM_MODEL", "claude-test")
+        out = client.post("/api/explain", json={"session_id": "s2"}).json()
+        assert out == {"text": "Vos gestes sont plus lents.", "source": "claude", "model": "claude-test"}
+        assert seen["path"] == "/v1/messages" and seen["key"] == "sk-test"
+        assert seen["body"]["model"] == "claude-test" and "dose" in seen["body"]["system"]
+        sent = json.loads(seen["body"]["messages"][0]["content"].split("\n", 1)[1])
+        assert set(sent["mains"]) == {"main droite", "main gauche"}
+        assert sent["seance_precedente"]["notes"]["main droite"] > sent["mains"]["main droite"]["note_sur_10"]
+        assert sent["minutes_depuis_la_prise"] == 170
+
+        Gateway.status = 500   # passerelle en panne : la page affiche quand même une lecture
+        out = client.post("/api/explain", json={"session_id": "s2"}).json()
+        assert out["source"] == "modele" and "HTTP 500" in out["error"] and out["text"]
+    finally:
+        gw.shutdown()

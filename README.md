@@ -73,3 +73,29 @@ Le navigateur ne calcule rien de définitif : le serveur refait tout le calcul a
 .venv/bin/python -m pytest -q                  # chaîne complète sur signaux synthétiques, API comprise
 .venv/bin/python model/score.py --selftest
 ```
+
+## Lecture par Claude
+
+Après chaque séance, la page affiche 3-4 phrases en langage simple : les deux notes, l'écart entre les mains,
+l'évolution depuis la séance précédente du jour (reliée au délai depuis la prise) et ce qui pèse sur la note.
+Le serveur (`app/explain.py`, route `POST /api/explain`) les demande à Claude via la passerelle LiteLLM du hackathon,
+au format Anthropic `/v1/messages`. Seuls les chiffres et le contexte de la séance partent : ni identifiant, ni repère brut.
+
+| Variable | Rôle |
+|---|---|
+| `LLM_GATEWAY_URL` | URL de la passerelle, ex. `https://ze800a795-zaa24ca99-gtw.qovery.dev` |
+| `LLM_API_KEY` | clé de la passerelle (secret) |
+| `LLM_MODEL` | modèle côté passerelle, défaut `claude-haiku-5-5` |
+
+Sans clé, ou si la passerelle ne répond pas, la page affiche une « lecture automatique (sans IA) » construite à partir
+des mêmes chiffres : la démo et les environnements de prévisualisation marchent sans secret.
+
+## Déployer (Qovery)
+
+Le `Dockerfile` construit l'image de la démo (port 8000) : MediaPipe JS et le modèle de main y sont téléchargés à la
+construction, et `model/score.py --selftest` doit passer pour que l'image soit livrée. Chaque pull request obtient son
+environnement de prévisualisation Qovery, cloné de l'environnement principal.
+
+Attention : `data/` vit sur le disque du conteneur. Toutes les personnes qui ouvrent l'URL partagent le même historique
+(et le bouton « Effacer » l'efface pour tout le monde), et il repart de zéro à chaque redéploiement. Pour une démo,
+pas pour de vrais patients.
