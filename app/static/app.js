@@ -181,9 +181,24 @@ function countTap(a, ts) {
       tap.peaks.push(tap.peak);
       tapMarks.push(ts);
       $("tapCount").textContent = tap.peaks.length;
+      showLiveRate();
       if (tap.peaks.length >= TARGET_TAPS && !tap.doneAt) tap.doneAt = ts;
     }
   }
+}
+
+function showLiveRate() {
+  const marks = tapMarks.filter((t) => t >= testStart).slice(-5);
+  const el = $("liveRate");
+  if (marks.length < 3) {
+    el.textContent = "";
+    el.className = "rate";
+    return;
+  }
+  const rate = (marks.length - 1) / ((marks[marks.length - 1] - marks[0]) / 1000);
+  // sans symptôme ≈ 4 tapotements/s dans l'étude ; 98 % des vidéos dépassent 2/s
+  el.textContent = `${fmt(rate, 1)} tap/s`;
+  el.className = `rate ${rate >= 3 ? "fast" : rate >= 2 ? "mid" : "slow"}`;
 }
 
 function trackFps(ts) {
@@ -345,11 +360,13 @@ async function startTest() {
     await sleep(800);
   }
   cd.className = "countdown go";
-  cd.textContent = "Tapotez !";
+  cd.textContent = "Vite et grand !";
   frames = [];
   tap = { open: false, peak: 0, peaks: [], doneAt: 0 };
   tapMarks.length = 0;
   $("tapCount").textContent = "0";
+  $("liveRate").textContent = "";
+  $("liveRate").className = "rate";
   $("counter").hidden = false;
   $("stop").hidden = false;
   testStart = lastTs;
@@ -403,8 +420,8 @@ async function finishTest() {
 // Note sur 10 calculée par le serveur : 10 = geste normal, 0 = très ralenti, recalée sur les notes des neurologues
 // (2,5 points = 1 point de leur échelle). Chaque zone = une catégorie des neurologues, centrée sur 10 / 7,5 / 5 / 2,5 / 0.
 const ZONE_LABELS = ["Normal", "Minime", "Léger", "Modéré", "Sévère"];
-const ZONE_COLORS = ["#1f9d55", "#74b816", "#f2a900", "#e03131", "#8f1414"];
-const ZONE_BG = ["#e9f7ef", "#f1f8e4", "#fdf5dc", "#fde4e4", "#f6d5d5"];
+const ZONE_COLORS = ["#1f9d55", "#74b816", "#f2a900", "#e8590c", "#c92a2a"];   // rouge = Sévère seulement
+const ZONE_BG = ["#e9f7ef", "#f1f8e4", "#fdf5dc", "#fdeee4", "#fbe1e1"];
 const ZONE_MIN10 = [8.75, 6.25, 3.75, 1.25, 0];   // note minimale de chaque zone
 const MOMENT_SHORT = { off_matin: "Réveil", pic_on: "+1 h", fin_de_dose: "Avant prise", demande: "Bloqué" };
 const DELTA_MIN10 = 1.0;        // écart jugé parlant entre deux tests (provisoire)
@@ -508,6 +525,7 @@ function showResult(r, prev) {
     err.textContent = `Test non exploitable : ${r.error}. Recommencez avec la main bien visible et 10 tapotements amples.`;
     $("metrics").innerHTML = "";
     $("delta").hidden = true;
+    $("factorsBox").hidden = true;
     drawBars([]);
   } else {
     err.hidden = true;
@@ -519,6 +537,11 @@ function showResult(r, prev) {
     $("scoreValue").textContent = `${fmt(r.severity, 2)} / 4`;
     drawGauge(r.score10);
     showDelta(r, prev);
+    const factors = r.factors ?? [];
+    $("factorsBox").hidden = false;
+    $("factors").innerHTML = factors.length
+      ? factors.slice(0, 3).map((f) => `<li>${f}</li>`).join("")
+      : '<li class="good">Geste rapide, ample et régulier</li>';
     $("metrics").innerHTML = READABLE.map(([k, label, unit, d]) =>
       `<div class="metric"><div class="v">${fmt(r.readable[k], d)}${unit ? `<small> ${unit}</small>` : ""}</div><div class="k">${label}</div></div>`,
     ).join("");

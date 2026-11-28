@@ -231,8 +231,37 @@ def rochester_input_from_live(frames, timestamps_ms, width, height, hand, mirror
         else:
             D_out.append(NOT_FOUND)
             W_out.append((NOT_FOUND, NOT_FOUND))
-    return {"D_raw": np.asarray(D_out, dtype=float), "W_raw": W_out, "num_frames": len(grid),
-            "duration": len(grid) / fps, "source_fps": round((len(t) - 1) / t[-1], 1)}
+    D_out = np.asarray(D_out, dtype=float)
+    detection_rate = float(np.mean(D_out != NOT_FOUND)) if len(D_out) else 0.0   # avant recadrage
+    cropped = crop_idle(D_out, W_out, fps)
+    return {"D_raw": D_out, "W_raw": W_out, "num_frames": len(grid), "duration": len(grid) / fps,
+            "source_fps": round((len(t) - 1) / t[-1], 1), "cropped_s": cropped, "detection_rate": detection_rate}
+
+
+def crop_idle(D, W, fps, before_s=0.4, after_s=0.6):
+    """En direct, la main est visible avant le premier tapotement et après le dernier : ce temps immobile
+    compterait comme un long « arrêt ». Dans les vidéos de Rochester, les sujets notés 0 n'ont quasiment pas
+    d'arrêt (médiane 0,19 s) : leurs vidéos sont serrées sur le geste. On marque donc « main absente » (-1)
+    tout ce qui précède la première ouverture et suit la dernière, comme une main pas encore dans le cadre ;
+    leur code retient ensuite le plus long segment où la main est visible. Modifie D et W en place.
+    Renvoie (secondes retirées au début, secondes retirées à la fin)."""
+    valid = D != NOT_FOUND
+    if valid.sum() < 10:
+        return (0.0, 0.0)
+    top = np.percentile(D[valid], 90)
+    threshold = 10 + 0.3 * max(top - 10, 0)        # 10° : creux exigé entre deux pics chez Rochester
+    open_idx = np.where(valid & (D > threshold))[0]
+    if not len(open_idx):
+        return (0.0, 0.0)
+    start = max(0, open_idx[0] - int(before_s * fps))
+    end = min(len(D), open_idx[-1] + int(after_s * fps) + 1)
+    D[:start] = NOT_FOUND
+    D[end:] = NOT_FOUND
+    for i in list(range(start)) + list(range(end, len(W))):
+        W[i] = (NOT_FOUND, NOT_FOUND)
+    first_valid = int(np.argmax(valid))
+    last_valid = len(D) - int(np.argmax(valid[::-1]))
+    return (round(max(start - first_valid, 0) / fps, 2), round(max(last_valid - end, 0) / fps, 2))
 
 
 def label_counts(tracked):

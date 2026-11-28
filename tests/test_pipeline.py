@@ -97,6 +97,26 @@ def test_reechantillonnage_live_a_30_images_par_seconde():
     assert valid.max() == pytest.approx(52, abs=3)
 
 
+def test_attente_avant_le_premier_tapotement_ne_compte_pas_comme_un_arret():
+    def with_idle(idle_s):
+        frames = live_frames(freq=3.5, amp_start=50, amp_end=48)
+        # main déjà visible et immobile (doigts fermés) avant de commencer, comme en direct
+        first = next(i for i, f in enumerate(frames) if f["hands"])
+        idle = []
+        for k in range(int(idle_s * 30)):
+            f = {"t": frames[0]["t"] - (int(idle_s * 30) - k) * 33.3, "hands": frames[first]["hands"]}
+            idle.append(f)
+        frames = idle + frames
+        hands = [[(h["label"], h["score"], [tuple(p) for p in h["points"]]) for h in f["hands"]] for f in frames]
+        data = capture.rochester_input_from_live(hands, [f["t"] for f in frames], W, H, "right")
+        return data, score.score_series(data)
+
+    data, res = with_idle(3.0)
+    assert data["cropped_s"][0] >= 2.5
+    assert res["ok"] and res["readable"]["maxFreezeDuration_denoised"] < 1.0
+    assert res["score10"] >= with_idle(0.0)[1]["score10"] - 1.0
+
+
 def test_api_score_bout_en_bout(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 

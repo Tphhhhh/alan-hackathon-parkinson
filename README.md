@@ -28,7 +28,7 @@ et 2,5 points valent 1 point de l'échelle des neurologues.
 
 | Note sur 10 | ≥ 8,75 | 6,25 – 8,75 | 3,75 – 6,25 | 1,25 – 3,75 | < 1,25 |
 |---|---|---|---|---|---|
-| Verdict | Normal (vert) | Minime (vert clair) | Léger (jaune) | Modéré (rouge) | Sévère (rouge foncé) |
+| Verdict | Normal (vert) | Minime (vert clair) | Léger (jaune) | Modéré (orange) | Sévère (rouge) |
 
 Le recalage garde l'ordre des tests mais colle un peu moins à la note des neurologues vidéo par vidéo (écart moyen
 0,72 point contre 0,60 pour l'indice brut ; note exacte 44 % contre 51 %, sachant que deux neurologues experts ne
@@ -36,6 +36,12 @@ sont d'accord que dans 51 % des cas). L'indice brut reste enregistré et affich�
 
 La page montre la note en grand, une jauge de « ralenti » à « normal », l'écart avec le test précédent de la même
 main (en points sur 10) et la courbe des tests du jour (en haut = mieux).
+
+**Le test se fait le plus vite possible.** Dans l'étude, les personnes sans symptôme tapotent environ 4 fois par
+seconde sans s'arrêter, et 98 % des vidéos (patients compris) dépassent 2 par seconde. Tapoter « assez vite » à
+1,5 par seconde avec des pauses donne une note de 3 à 4 sur 10, même sans Parkinson. Pendant le test, la page affiche
+le rythme en direct (vert à partir de 3 par seconde) ; le résultat liste ce qui pèse sur la note (pauses, doigts
+lents, ouverture réduite, ouverture qui diminue), comparé au geste des sujets notés 0.
 
 Pour imiter un état OFF en démo : petits tapotements (10-15°), de plus en plus petits, à 2-3 par seconde avec
 une hésitation. Un geste lent mais ample n'est pas « mauvais » pour le modèle, et un rythme très lent sort de

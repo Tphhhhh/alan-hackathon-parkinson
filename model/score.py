@@ -44,6 +44,44 @@ ZONE_TEXT = [
 ]
 
 
+DATA_CSV = HERE / "rochester" / "severity_dataset_dropped_correlated_columns.csv"
+
+
+@lru_cache(maxsize=1)
+def healthy_reference():
+    """Médianes des vidéos notées 0 par les neurologues : le geste « sans symptôme » de référence."""
+    h = pd.read_csv(DATA_CSV).query("Rating == 0")
+    return {"freq": float(1 / h["period_median_denoised"].median()),        # ≈ 3,9 tap/s
+            "speed": float(h["speed_median_denoised"].median()),              # ≈ 133 °/s
+            "amplitude": float(h["amplitude_median_denoised"].median())}      # ≈ 37 °
+
+
+def explain(features):
+    """Ce qui tire la note vers le bas, comparé au geste de référence, du plus marqué au moins marqué."""
+    ref = healthy_reference()
+    fr = lambda v, d=1: f"{v:.{d}f}".replace(".", ",")
+    found = []  # (écart relatif, texte)
+    freq = features["frequency_median_denoised"]
+    if freq < 0.65 * ref["freq"]:
+        found.append((1 - freq / ref["freq"],
+                      f"Rythme lent : {fr(freq)} tapotement/s (sans symptôme : environ {fr(ref['freq'], 0)})"))
+    speed = features["speed_median_denoised"]
+    if speed < 0.55 * ref["speed"]:
+        found.append((1 - speed / ref["speed"],
+                      f"Doigts lents : {fr(speed, 0)} °/s (sans symptôme : environ {fr(ref['speed'], 0)} °/s)"))
+    amp = features["amplitude_median_denoised"]
+    if amp < 0.7 * ref["amplitude"]:
+        found.append((1 - amp / ref["amplitude"],
+                      f"Ouverture réduite : {fr(amp, 0)}° (sans symptôme : environ {fr(ref['amplitude'], 0)}°)"))
+    dec = features["amplitude_decrement_last_to_first_half_denoised"]
+    if dec > 6:
+        found.append((min(dec / 20, 1), f"L'ouverture diminue au fil des tapotements (−{fr(dec, 0)}°)"))
+    stops = int(features["numInterruptions_denoised"])
+    if stops >= 3:
+        found.append((min(stops / 10, 1), f"Pauses entre les tapotements ({stops}, contre 0 sans symptôme)"))
+    return [text for _, text in sorted(found, reverse=True)]
+
+
 def equivalent(severity, bundle):
     """Indice brut → « équivalent neurologue » 0-4 : interpolation linéaire entre les notes médianes obtenues par
     les vidéos notées 0, 1, 2, 3 et 4 par les neurologues (0,73 → 0, 1,11 → 1, …, 2,86 → 4), bornée à [0, 4].
@@ -144,7 +182,7 @@ def score_series(data):
     """
     bundle = load_model()
     D = np.asarray(data["D_raw"], dtype=float)
-    detection_rate = float(np.mean(D != capture.NOT_FOUND)) if len(D) else 0.0
+    detection_rate = data.get("detection_rate", float(np.mean(D != capture.NOT_FOUND)) if len(D) else 0.0)
     result = {"detection_rate": round(detection_rate, 3), "num_frames": int(data["num_frames"]),
               "duration_s": round(float(data["duration"]), 2), "warnings": []}
 
@@ -194,6 +232,7 @@ def score_series(data):
         zone_text=ZONE_TEXT[zone],
         zone_thresholds=thresholds,
         readable={key: round(float(features[key]), dec) for key, (_, _, dec) in READABLE.items()},
+        factors=explain(features),                 # ce qui pèse sur la note, en clair
         reference=bundle.get("cv_by_rating"),   # note prédite médiane selon la note des neurologues
         out_of_range=flagged,
         features={k: (float(v) if np.isscalar(v) else v) for k, v in features.items()},
@@ -222,6 +261,8 @@ def print_report(r):
               f"indice brut {r['severity']:.2f})")
         for key, (label, unit, _) in READABLE.items():
             print(f"  {label:38s} {r['readable'][key]} {unit}".rstrip())
+        for f in r.get("factors", []):
+            print(f"  → {f}")
     print(f"  main détectée sur {r['detection_rate']:.0%} de {r['num_frames']} images ({r['duration_s']} s)")
     for w in r.get("warnings", []):
         print(f"  ⚠ {w}")

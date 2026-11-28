@@ -97,10 +97,11 @@ def api_score(req: ScoreRequest):
 
     result = score.score_series(data)
     result.pop("features", None)
-    result.update(hand=req.hand, source_fps=data["source_fps"],
+    result.update(hand=req.hand, source_fps=data["source_fps"], cropped_s=data["cropped_s"],
                   labels_seen=_labels_seen(frames), context=req.context.model_dump() if req.context else None,
                   timestamp=datetime.now().isoformat(timespec="seconds"))
     _save(result)
+    _save_raw(req, result["timestamp"])
     return result
 
 
@@ -156,6 +157,14 @@ def _labels_seen(frames):
         for lab in {lab for (lab, s, _) in hands if s > capture.HANDEDNESS_MIN_SCORE}:
             counts[lab] = counts.get(lab, 0) + 1
     return counts
+
+
+def _save_raw(req, stamp):
+    """Garde les repères bruts de chaque test (data/raw/, non versionné) pour pouvoir les renoter si le calcul
+    change. Ce sont des données de santé : rester en local."""
+    raw_dir = SESSIONS.parent / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    (raw_dir / f"{stamp.replace(':', '-')}_{req.hand}.json").write_text(req.model_dump_json(), encoding="utf-8")
 
 
 def _save(result):
