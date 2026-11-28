@@ -55,7 +55,8 @@ def facts(rows, previous):
 
 def explain(rows, previous):
     data = facts(rows, previous)
-    url, key = os.environ.get("HACKATHON_AI_BASE_URL", "").rstrip("/"), os.environ.get("HACKATHON_AI_KEY", "")
+    url = os.environ.get("HACKATHON_AI_BASE_URL", "").strip().rstrip("/")
+    key = os.environ.get("HACKATHON_AI_KEY", "").strip().strip("\"'")
     if url and key:
         model = os.environ.get("HACKATHON_AI_MODEL", "claude-sonnet")
         try:
