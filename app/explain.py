@@ -40,7 +40,8 @@ inventer l'autre."""
 def facts(rows, previous):
     """Résumé compact d'une séance (dernier test de chaque main) et de la séance précédente."""
     def hand_facts(r):
-        return {"note_sur_10": r.get("score10"), "niveau": r.get("zone_label"), "facteurs": (r.get("factors") or [])[:3],
+        return {"note_sur_10": r.get("score10"), "niveau": r.get("zone_label"), "texte_zone": r.get("zone_text"),
+                "facteurs": (r.get("factors") or [])[:3],
                 "mesures": r.get("readable"), "avertissements": r.get("warnings") or []}
 
     hands = {HAND[r["hand"]]: hand_facts(r) for r in rows if r.get("ok")}
@@ -124,7 +125,10 @@ def template(d):
         s += f" Par rapport à la {prev_label} : {', '.join(moves)}." if moves else f" Stable depuis la {prev_label}."
         if any("baisse" in m for m in moves) and d.get("minutes_depuis_la_prise") is not None:
             s += f" Cette baisse arrive {d['minutes_depuis_la_prise']} min après la dernière prise : à noter pour le neurologue."
-    weakest = min(hands.values(), key=lambda f: f["note_sur_10"])
+    weak_h, weakest = min(hands.items(), key=lambda kv: kv[1]["note_sur_10"])
+    if weakest.get("texte_zone"):  # texte explicatif de la zone (mêmes textes que /api/zones et la page)
+        zt = weakest["texte_zone"]
+        s += f" Pour la {weak_h}, la zone « {(weakest['niveau'] or '?').lower()} » se lit : {zt[0].lower()}{zt[1:]}"
     if weakest["facteurs"]:
         f0 = weakest["facteurs"][0]
         s += f" Ce qui pèse le plus : {f0[:1].lower()}{f0[1:]}."
