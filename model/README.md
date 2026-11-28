@@ -45,6 +45,7 @@ score_series({"D_raw": angles, "W_raw": poignets, "num_frames": n, "duration": s
 | Fichier | Rôle |
 |---|---|
 | `train.py` | Régénère le modèle : sélection BoostRFE des 22 mesures, StandardScaler + LightGBM avec les hyperparamètres de Rochester. Vérifie d'abord les performances en validation croisée. |
+| `artifacts/` | `severity_model.joblib` : modèle entraîné + métadonnées (mesures retenues, performances CV, repères par note). `severity_model.json` : les mêmes métriques et métadonnées en JSON lisible, écrits par `train.py` à chaque réentraînement. |
 | `capture.py` | Remplace la capture de Rochester (ancienne API `mp.solutions`, absente de MediaPipe 1.x) par MediaPipe Tasks, en gardant leurs conventions : seuil de latéralité 0,9, vraie main du sujet, angle en pixels entiers. Leur inversion gauche/droite n'est plus nécessaire : MediaPipe 1.x étiquette directement la main du sujet sur une image non inversée. Contient aussi le rééchantillonnage à 30 images/s des repères envoyés en direct par le navigateur. |
 | `score.py` | Mesures + note + contrôles qualité (main visible, nombre de tapotements, mesures hors de la plage d'entraînement). |
 | `rochester/` | Code et données amont ([ROC-HCI/finger-tapping-severity](https://github.com/ROC-HCI/finger-tapping-severity), commit `5889255`, licence MIT). Une seule modification : trois imports manquants dans `feature_extraction.py`. |
