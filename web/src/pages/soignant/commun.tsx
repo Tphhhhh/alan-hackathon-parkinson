@@ -8,7 +8,7 @@ export function EnteteSoignant() {
     <div className="entete-soignant">
       <div className="page">
         <Link to="/soignant" className="logo" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <img src="/mascotte/ok-face.webp" alt="" style={{ height: 34 }} /> <span className="marque">Rainette</span>
+          <img src="/mascotte/ok-face.webp" alt="" style={{ height: 34 }} /> <span className="marque">Rainet</span>
         </Link>
         <span className="discret">Espace soignant</span>
         <span style={{ flex: 1 }} />

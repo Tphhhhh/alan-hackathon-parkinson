@@ -48,7 +48,7 @@ export function Demo() {
   return (
     <div className="demo">
       <header className="demo-haut">
-        <span className="marque demo-marque">Rainette</span>
+        <span className="marque demo-marque">Rainet</span>
         <div className="demo-bascule" role="tablist" aria-label="Choose the view">
           <button role="tab" aria-selected={vue === 'patient'} className={vue === 'patient' ? 'actif' : ''} onClick={() => setVue('patient')}>
             Patient

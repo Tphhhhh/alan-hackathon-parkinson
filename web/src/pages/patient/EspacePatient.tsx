@@ -119,7 +119,7 @@ function Accueil({ patient }: { patient: Patient }) {
       {/* Bandeau : marque, bonjour et pastilles à gauche ; bulle et grenouille à droite. */}
       <div className="p-hero p-hero-ligne">
         <div className="p-puces">
-          <span className="marque p-marque">Rainette</span>
+          <span className="marque p-marque">Rainet</span>
           <p className="p-bonjour">Hello {patient.prenom} <span><span className="p-sep">· </span>{fmtDateLongue(now)} · {fmtHeure(now)}</span></p>
           <div className="p-puces-ligne">
             {j.jourVideo && <span className="p-puce">{faites} / {j.taches.length} videos today</span>}

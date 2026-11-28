@@ -1,4 +1,4 @@
-# Rainette (app web : espace patient + espace soignant), servie en statique par nginx sur le port 8080.
+# Rainet (app web : espace patient + espace soignant), servie en statique par nginx sur le port 8080.
 FROM node:22-alpine AS build
 WORKDIR /web
 COPY package.json package-lock.json ./

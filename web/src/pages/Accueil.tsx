@@ -4,7 +4,7 @@ export function Accueil() {
   return (
     <div className="accueil">
       <img src="/mascotte/coucou.webp" alt="" style={{ height: 170, display: 'block', marginBottom: 12 }} />
-      <p className="marque marque-grande">Rainette</p>
+      <p className="marque marque-grande">Rainet</p>
       <p className="titre-section">Suivi Parkinson · Hackathon Alan</p>
       <h1>Le suivi ON / OFF entre deux consultations, avec une vidéo de 30 secondes.</h1>
       <p className="discret" style={{ marginTop: 14, fontSize: 17 }}>
