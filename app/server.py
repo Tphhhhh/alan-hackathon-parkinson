@@ -275,6 +275,27 @@ def api_explain(req: ExplainRequest):
     return explain.explain(current, previous)
 
 
+@app.get("/api/stats")
+def api_stats():
+    """Chiffres d'ensemble sur l'historique (tests, séances, moyenne/min/max de la note, répartition par zone)."""
+    all_rows = api_sessions()
+    ok_rows = [r for r in all_rows if r.get("ok") and r.get("score10") is not None]
+    notes = [r["score10"] for r in ok_rows]
+    zones = {}
+    for r in ok_rows:
+        if r.get("zone") is not None:
+            zones[r["zone"]] = zones.get(r["zone"], 0) + 1
+    return {
+        "tests_total": len(all_rows),
+        "tests_ok": len(ok_rows),
+        "seances": len({(r.get("session_id") or r["timestamp"]) for r in all_rows}),
+        "score10_moyenne": round(sum(notes) / len(notes), 2) if notes else None,
+        "score10_min": min(notes) if notes else None,
+        "score10_max": max(notes) if notes else None,
+        "zones": {score.ZONE_LABELS[z]: n for z, n in sorted(zones.items())},  # libellés plutôt que des indices
+    }
+
+
 @app.get("/api/zones")
 def api_zones():
     """Seuils et libellés des zones de lecture, pour la jauge et la courbe du jour."""
