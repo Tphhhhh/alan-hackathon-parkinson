@@ -44,7 +44,7 @@ export function useRappels(patient: Patient | null) {
       if (!recente || lireEtat().notifies.includes(p.id)) continue
       marquerNotifie(p.id)
       setRappel({ type: 'prise', prise: p })
-      notifier("C'est l'heure de votre médicament", `Médicament ${p.libelle}.`, p.id, () => navigate('/patient'))
+      notifier('Time for your medication', `Your ${p.libelle} medication.`, p.id, () => navigate('/patient'))
       return
     }
 
@@ -55,7 +55,7 @@ export function useRappels(patient: Patient | null) {
     marquerNotifie(aNotifier.id)
     setRappel({ type: 'video', tache: aNotifier })
     const url = `/patient/test?moment=${aNotifier.moment}`
-    notifier("C'est l'heure de vous filmer", `${LIBELLES_MOMENT[aNotifier.moment]} : un test de 30 secondes.`, aNotifier.id, () => navigate(url))
+    notifier('Time for your video', `${LIBELLES_MOMENT[aNotifier.moment]}: a 30-second test.`, aNotifier.id, () => navigate(url))
   }, [e, now, patient, navigate])
 
   return { rappel, fermer: () => setRappel(null) }

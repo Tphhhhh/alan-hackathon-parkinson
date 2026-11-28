@@ -19,11 +19,11 @@ export function CompteurNenuphars({ lien = false }: { lien?: boolean }) {
     <>
       <img src={IMAGE_NENUPHAR} alt="" aria-hidden="true" />
       <b key={rebond} className={rebond ? 'rebond' : ''}>{nenuphars}</b>
-      <span className="sr-only">nénuphars</span>
+      <span className="sr-only">lily pads</span>
     </>
   )
   return lien
-    ? <Link to="/patient/boutique" className="compteur-nenuphars" aria-label={`${nenuphars} nénuphars, ouvrir la boutique`}>{contenu}</Link>
+    ? <Link to="/patient/boutique" className="compteur-nenuphars" aria-label={`${nenuphars} lily pads, open the shop`}>{contenu}</Link>
     : <span className="compteur-nenuphars">{contenu}</span>
 }
 

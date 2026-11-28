@@ -4,18 +4,19 @@
 import type { Boutique, EtatApp } from '../types'
 import { lireEtat, modifier, useEtat } from './store'
 
+/** `nom` : affiché dans la boutique (la démo est en anglais). */
 export interface Tenue { id: string; nom: string; prix: number }
 
 /** Rangées par prix : la première tenue s'achète après un ou deux tests. */
 export const TENUES: Tenue[] = [
-  { id: 'classique', nom: 'Classique', prix: 0 },
-  { id: 'tropical', nom: 'Tropicale', prix: 20 },
-  { id: 'hiver', nom: 'Hiver', prix: 30 },
-  { id: 'explorateur', nom: 'Explorateur', prix: 40 },
-  { id: 'bonbon', nom: 'Bonbon', prix: 50 },
+  { id: 'classique', nom: 'Classic', prix: 0 },
+  { id: 'tropical', nom: 'Tropical', prix: 20 },
+  { id: 'hiver', nom: 'Winter', prix: 30 },
+  { id: 'explorateur', nom: 'Explorer', prix: 40 },
+  { id: 'bonbon', nom: 'Candy', prix: 50 },
   { id: 'ninja', nom: 'Ninja', prix: 60 },
-  { id: 'magicien', nom: 'Magicien', prix: 80 },
-  { id: 'roi', nom: 'Roi', prix: 100 },
+  { id: 'magicien', nom: 'Wizard', prix: 80 },
+  { id: 'roi', nom: 'King', prix: 100 },
 ]
 
 export const imageTenue = (id: string) => `/skins/${id}.webp`

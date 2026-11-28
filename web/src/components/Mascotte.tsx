@@ -49,7 +49,7 @@ export function GesteAnime({ main }: { main: Main }) {
       {images.map((src, n) => (
         <img key={n} src={src} alt="" style={{ opacity: n === i ? 1 : 0 }} />
       ))}
-      <span>{main === 'droite' ? 'Main droite' : 'Main gauche'}</span>
+      <span>{main === 'droite' ? 'Right hand' : 'Left hand'}</span>
     </div>
   )
 }
@@ -57,9 +57,9 @@ export function GesteAnime({ main }: { main: Main }) {
 /** Les 3 étapes du geste (main ouverte, pouce contre index, main rouverte). */
 export function EtapesGeste() {
   const etapes = [
-    { img: 'main-1', texte: 'Ouvrez' },
-    { img: 'main-2', texte: 'Pincez' },
-    { img: 'main-3', texte: 'Rouvrez' },
+    { img: 'main-1', texte: 'Open' },
+    { img: 'main-2', texte: 'Pinch' },
+    { img: 'main-3', texte: 'Reopen' },
   ]
   return (
     <div className="p-geste">

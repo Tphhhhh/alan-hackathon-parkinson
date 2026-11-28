@@ -112,14 +112,14 @@ export function TestVideo() {
       fluxRef.current = flux
       void lancer()
     } catch {
-      setEtape({ type: 'erreur', message: "L'accès à la caméra a été refusé ou aucune caméra n'est disponible." })
+      setEtape({ type: 'erreur', message: 'Camera access was denied, or no camera is available.' })
     }
   }
 
   const enregistrer = (main: 'droite' | 'gauche'): Promise<EnregistrementMain> =>
     new Promise((resoudre, rejeter) => {
       const flux = fluxRef.current
-      if (!flux) return rejeter(new Error('caméra fermée'))
+      if (!flux) return rejeter(new Error('camera closed'))
       const mimeType = typeVideo()
       const rec = new MediaRecorder(flux, mimeType ? { mimeType } : undefined)
       const morceaux: Blob[] = []
@@ -129,7 +129,7 @@ export function TestVideo() {
         main, video: new Blob(morceaux, { type: rec.mimeType || mimeType }), mimeType: rec.mimeType || mimeType,
         dureeMs: Math.round(performance.now() - debut),
       })
-      rec.onerror = () => rejeter(new Error('enregistrement impossible'))
+      rec.onerror = () => rejeter(new Error('recording failed'))
       rec.start(500)
       tapotementsRef.current = []
       setTapotements(0)
@@ -172,7 +172,7 @@ export function TestVideo() {
       gagnerNenuphars(gainRef.current)
       setEtape({ type: 'fini', gain: gainRef.current })
     } catch {
-      setEtape({ type: 'erreur', message: "L'analyse de la vidéo a échoué." })
+      setEtape({ type: 'erreur', message: "We couldn't analyse the video." })
     }
     // La vidéo n'est ni stockée ni envoyée : les Blob sont libérés ici.
   }
@@ -211,21 +211,21 @@ export function TestVideo() {
       await terminer(enregistrements)
     } catch {
       couperCamera()
-      setEtape({ type: 'erreur', message: "L'enregistrement de la vidéo a échoué." })
+      setEtape({ type: 'erreur', message: "We couldn't record the video." })
     } finally {
       enCoursRef.current = false
     }
   }
 
   const surCamera = etape.type === 'camera' || etape.type === 'compte' || etape.type === 'rec'
-  const nomMain = (m: 'droite' | 'gauche') => (m === 'droite' ? 'Main droite' : 'Main gauche')
+  const nomMain = (m: 'droite' | 'gauche') => (m === 'droite' ? 'Right hand' : 'Left hand')
   const mainEnCours = etape.type === 'camera' || etape.type === 'compte' || etape.type === 'rec' ? etape.main : 'droite'
 
   return (
     <div className="p-page">
       <div className="p-col" style={{ maxWidth: surCamera ? 1260 : 720, paddingTop: 22 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-          <Link to="/patient" className="p-btn">← Retour</Link>
+          <Link to="/patient" className="p-btn">← Back</Link>
           <span className="p-puce">{LIBELLES_MOMENT[moment]}</span>
         </div>
 
@@ -235,21 +235,21 @@ export function TestVideo() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
               <Grenouille pose="ok-profil" hauteur={120} />
               <div>
-                <h1 className="p-h2">10 pincées, vite et grand</h1>
-                <p style={{ color: 'var(--encre-douce)' }}>Main droite, puis main gauche.</p>
+                <h1 className="p-h2">10 pinches, fast and wide</h1>
+                <p style={{ color: 'var(--encre-douce)' }}>Right hand, then left hand.</p>
               </div>
             </div>
             <EtapesGeste />
-            <button className="p-btn principal grand" onClick={() => setEtape({ type: 'repas' })}>C'est parti</button>
+            <button className="p-btn principal grand" onClick={() => setEtape({ type: 'repas' })}>Let's go</button>
           </div>
         )}
 
         {etape.type === 'repas' && (
           <div className="p-carte" style={{ display: 'grid', gap: 22 }}>
-            <h2 className="p-h2">Avez-vous mangé dans l'heure qui précède ?</h2>
+            <h2 className="p-h2">Did you eat in the last hour?</h2>
             <div className="p-choix">
-              <button onClick={() => { repasRef.current = true; ouvrirCamera() }}>Oui</button>
-              <button onClick={() => { repasRef.current = false; ouvrirCamera() }}>Non</button>
+              <button onClick={() => { repasRef.current = true; ouvrirCamera() }}>Yes</button>
+              <button onClick={() => { repasRef.current = false; ouvrirCamera() }}>No</button>
             </div>
           </div>
         )}
@@ -268,17 +268,17 @@ export function TestVideo() {
                   <b>{Math.min(tapotements, OBJECTIF_TAPOTEMENTS)}</b> / {OBJECTIF_TAPOTEMENTS}
                 </div>
               )}
-              {etape.type === 'camera' && <div className="bandeau">{nomMain(etape.main)} : montrez-la à la caméra, le test démarre tout seul</div>}
+              {etape.type === 'camera' && <div className="bandeau">{nomMain(etape.main)}: show it to the camera, the test starts on its own</div>}
               {etape.type === 'compte' && (
                 <>
-                  <div className="bandeau">{nomMain(etape.main)} : préparez-vous</div>
+                  <div className="bandeau">{nomMain(etape.main)}: get ready</div>
                   <div className="compte">{etape.n}</div>
                 </>
               )}
               {etape.type === 'rec' && (
                 <>
-                  <div className="bandeau">{nomMain(etape.main)} : pouce contre index, vite et grand</div>
-                  <div className="rec">Enregistrement</div>
+                  <div className="bandeau">{nomMain(etape.main)}: thumb to index finger, fast and wide</div>
+                  <div className="rec">Recording</div>
                   <div className="progression" style={{ width: `${etape.progression * 100}%` }} />
                 </>
               )}
@@ -288,7 +288,7 @@ export function TestVideo() {
             {/* Plus de bouton : le compte à rebours démarre dès que la main est vue.
                 Bouton de secours seulement si le suivi de la main ne marche pas (serveur du modèle arrêté). */}
             {etape.type === 'camera' && secours && (
-              <button className="p-btn grand" onClick={() => { forcerRef.current = true }}>Commencer quand même</button>
+              <button className="p-btn grand" onClick={() => { forcerRef.current = true }}>Start anyway</button>
             )}
           </div>
         )}
@@ -296,43 +296,43 @@ export function TestVideo() {
         {etape.type === 'analyse' && (
           <div className="p-carte p-centre p-etat">
             <Grenouille pose="ok-profil" hauteur={HAUTEUR_GRENOUILLE_ETAT} />
-            <h2 className="p-h2">Je regarde votre vidéo…</h2>
-            <p style={{ color: 'var(--encre-douce)' }}>Quelques secondes.</p>
+            <h2 className="p-h2">Looking at your video…</h2>
+            <p style={{ color: 'var(--encre-douce)' }}>Just a few seconds.</p>
           </div>
         )}
 
         {etape.type === 'fini' && (
           <div className="p-carte p-centre p-etat">
             <GrenouilleHabillee pose="coucou" hauteur={HAUTEUR_GRENOUILLE_ETAT} />
-            <h2 className="p-h2">Bravo, c'est enregistré !</h2>
+            <h2 className="p-h2">Well done, it's saved!</h2>
             {etape.gain > 0 && (
               <p className="gain-nenuphars">
-                <img src={IMAGE_NENUPHAR} alt="" aria-hidden="true" /> +{etape.gain} nénuphars
-                <span>Vous en avez {nenuphars}</span>
+                <img src={IMAGE_NENUPHAR} alt="" aria-hidden="true" /> +{etape.gain} lily pads
+                <span>You have {nenuphars}</span>
               </p>
             )}
-            <p style={{ color: 'var(--encre-douce)' }}>Votre neurologue verra le résultat avec vos autres vidéos.</p>
-            <button className="p-btn principal grand" onClick={() => navigate('/patient')}>Terminer</button>
-            {etape.gain > 0 && <button className="p-btn grand" onClick={() => navigate('/patient/boutique')}>Voir la boutique</button>}
+            <p style={{ color: 'var(--encre-douce)' }}>Your neurologist will see the result with your other videos.</p>
+            <button className="p-btn principal grand" onClick={() => navigate('/patient')}>Finish</button>
+            {etape.gain > 0 && <button className="p-btn grand" onClick={() => navigate('/patient/boutique')}>Open the shop</button>}
           </div>
         )}
 
         {etape.type === 'qualite' && (
           <div className="p-carte p-centre p-etat">
             <Grenouille pose="montre" hauteur={HAUTEUR_GRENOUILLE_ETAT} />
-            <h2 className="p-h2">Je n'ai pas bien vu votre main</h2>
-            <p style={{ color: 'var(--encre-douce)' }}>Essayez avec plus de lumière, la main bien dans le cadre et l'appareil posé.</p>
-            <button className="p-btn principal grand" onClick={ouvrirCamera}>Recommencer</button>
+            <h2 className="p-h2">I couldn't see your hand clearly</h2>
+            <p style={{ color: 'var(--encre-douce)' }}>Try with more light, your whole hand in the frame and the phone resting on something steady.</p>
+            <button className="p-btn principal grand" onClick={ouvrirCamera}>Try again</button>
           </div>
         )}
 
         {etape.type === 'erreur' && (
           <div className="p-carte" style={{ display: 'grid', gap: 16 }}>
-            <h2 className="p-h2">La caméra ne répond pas</h2>
+            <h2 className="p-h2">The camera isn't responding</h2>
             <p>{etape.message}</p>
-            <p style={{ color: 'var(--encre-douce)', fontSize: 18 }}>Autorisez la caméra (icône à gauche de l'adresse du site), puis réessayez.</p>
-            <button className="p-btn principal grand" onClick={ouvrirCamera}>Réessayer</button>
-            {!MODELE_REEL && <button className="p-btn grand" onClick={() => terminer([])}>Simuler le test (démo)</button>}
+            <p style={{ color: 'var(--encre-douce)', fontSize: 18 }}>Allow the camera (icon to the left of the website address), then try again.</p>
+            <button className="p-btn principal grand" onClick={ouvrirCamera}>Try again</button>
+            {!MODELE_REEL && <button className="p-btn grand" onClick={() => terminer([])}>Simulate the test (demo)</button>}
           </div>
         )}
       </div>
