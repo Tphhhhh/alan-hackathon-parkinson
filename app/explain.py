@@ -49,7 +49,7 @@ def facts(rows, previous):
     hands = {HAND[r["hand"]]: hand_facts(r) for r in rows if r.get("ok")}
     ctx = next((r.get("context") for r in rows if r.get("context")), None) or {}
     notes = {h: f["note_sur_10"] for h, f in hands.items()}
-    out = {"heure": (rows[-1].get("timestamp") or "")[11:16] if rows else "", "mains": hands,
+    out = {"heure": _hhmm(rows[-1].get("timestamp")) if rows else "", "mains": hands,
            "ecart_mains": (round(notes["main droite"] - notes["main gauche"], 1)
                            # droite − gauche, positif = droite meilleure ; note manquante -> pas d'écart
                            if len(hands) == 2 and all(_num(v) for v in notes.values()) else None),
@@ -57,7 +57,7 @@ def facts(rows, previous):
            "derniere_prise": ctx.get("last_dose"), "minutes_depuis_la_prise": ctx.get("minutes_since_dose"),
            "repas_dans_l_heure": ctx.get("meal_last_hour")}
     if previous:
-        out["seance_precedente"] = {"heure": (previous[-1].get("timestamp") or "")[11:16],
+        out["seance_precedente"] = {"heure": _hhmm(previous[-1].get("timestamp")),
                                     "notes": {HAND[r["hand"]]: r.get("score10") for r in previous if r.get("ok")}}
     return out
 
@@ -94,6 +94,11 @@ def _claude(url, key, model, data):
 def _num(x):
     """Vrai si x est un nombre fini (ni None, ni bool, ni NaN/inf) : une vieille séance peut manquer la note."""
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _hhmm(ts):
+    """Heure « HH:MM » d'un horodatage ISO ; tolère un timestamp absent ou non texte (vieille séance en epoch)."""
+    return str(ts)[11:16] if ts else ""
 
 
 def _fmt(x):
