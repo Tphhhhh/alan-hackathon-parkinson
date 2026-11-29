@@ -1,0 +1,6 @@
+# harness-multi contracts: files that are a boundary between teammates.
+# .gitignore syntax, one pattern per line, relative to the repo root.
+# When someone changes one of these, every teammate's agent sees it (with the diff).
+app/server.py
+model/score.py
+model/artifacts/severity_model.json
